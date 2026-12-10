@@ -41,7 +41,7 @@ La v1.1 (2 chemins, bouton Allée) est retirée : le jeu revient au gameplay de 
 | troncs pleine hauteur (~30 % de la largeur en portrait) | 2,0 | 150 % | — | jamais |
 
 - **Pixel art** : chaque plan est dessiné petit (1 texel = 2 px du monde), bords nets, filtrage NEAREST.
-- **Raccords invisibles** : profils périodiques et formes répétées de part et d'autre du bord ; vérifié par `tests/proof-v12.cjs` (l'écart entre la dernière et la première colonne ne dépasse pas le 95e centile des écarts entre colonnes voisines).
+- **Raccords invisibles** : profils périodiques et formes répétées de part et d'autre du bord ; vérifié par `tests/proof-v12.cjs` (l'écart entre la dernière et la première colonne reste dans la plage des écarts normaux entre colonnes voisines (≤ 99e centile)).
 - **Recyclage des morceaux** (`src/chunks.js`) : troncs et lianes sont posés sur une ligne sans fin (positions et variantes tirées d'une graine) ; seulement 3 troncs et 7 lianes existent et sont réutilisés dans les deux sens. Le nombre d'objets ne change jamais ; mémoire mesurée sur une longue course (voir État).
 - **Avant-plan qui ne gêne pas** : un tronc passe environ toutes les 2,5 s quand Camille court et reste ~1 s à l'écran. S'il passe devant Camille, une bête, un melon, un pouvoir ou la crème glacée, il devient transparent (30 %) en ~0,15 s ; les lianes font pareil si un de ces objets est sous elles. L'herbe d'avant-plan reste sous la ligne des pieds.
 - **Zoom parallaxe** — déclencheur choisi : *intro du niveau* (départ serré à ×1,45, recul doux jusqu'à ×1 en ~2,5 s), *Camille immobile plus de 0,8 s* (gros plan ×1,15), *skate* (recul ×0,92). Comme dans la vidéo, le ciel et les montagnes bougent à peine et les troncs changent le plus.

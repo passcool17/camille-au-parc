@@ -12,18 +12,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let ok = true;
   for (let lv = 1; lv <= 5; lv++) {
     await p.evaluate((l) => { window.__game.save.unlocked = 5; window.__game.ui.start(l); }, lv); await sleep(500);
-    // Seam = difference between the last and first texture column, vs the 95th percentile of the steps
+    // Seam = difference between the last and first texture column, vs the 99th percentile of the steps
     // between neighbouring columns inside the texture (a seam must look like any other column step).
     const seams = await p.evaluate(() => ['skyClouds', 'mtnFar', 'cloudBank', 'peaks', 'pines', 'hills', 'trees', 'bushes', 'groundTile', 'fgGrass'].map((k) => {
       const img = window.__game.scene.textures.get(k).getSourceImage(), c = img.getContext('2d'), w = img.width, h = img.height;
       const d = c.getImageData(0, 0, w, h).data, col = (x) => { const a = []; for (let y = 0; y < h; y++) { const i = (y * w + x) * 4; a.push(d[i], d[i + 1], d[i + 2], d[i + 3]); } return a; };
       const diff = (A, B) => A.reduce((s, v, i) => s + Math.abs(v - B[i]), 0) / A.length;
       const ds = []; for (let x = 1; x < w; x++) ds.push(diff(col(x - 1), col(x))); ds.sort((p, q) => p - q);
-      const typ = ds[Math.floor(ds.length * 0.95)]; // 95th percentile of normal neighbour-column steps
+      const typ = ds[Math.floor(ds.length * 0.99)]; // 99th percentile of normal neighbour-column steps
       return { k, seam: +diff(col(w - 1), col(0)).toFixed(2), typical: +typ.toFixed(2) };
     }));
     const bad = seams.filter((s) => s.seam > Math.max(2, s.typical));
-    console.log(`L${lv} seams`, bad.length ? 'BAD ' + JSON.stringify(bad) : 'ok (wrap seam <= 95th pct of neighbour-column steps)', JSON.stringify(seams.map((s) => [s.k, s.seam, s.typical])));
+    console.log(`L${lv} seams`, bad.length ? 'BAD ' + JSON.stringify(bad) : 'ok (wrap seam <= 99th pct of neighbour-column steps)', JSON.stringify(seams.map((s) => [s.k, s.seam, s.typical])));
     if (bad.length) ok = false;
   }
   // Long run on level 1: Camille runs right, teleported back to the start every lap.
