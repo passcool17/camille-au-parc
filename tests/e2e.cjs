@@ -192,7 +192,7 @@ async function run(size) {
   await sleep(900);
   const st = await p.evaluate(() => ({ dead: window.__game.scene.enemies.filter((e) => !e.alive).length, lives: window.__game.scene.lives, score: window.__game.scene.score }));
   check(`${size} stomp goose`, st.dead >= 1 && st.lives === livesBeforeStomp, JSON.stringify({ ...st, livesBeforeStomp }));
-  await p.evaluate(() => { const sc = window.__game.scene, m = sc.melons[0]; sc.players[0].body.body.reset(m.x, m.y + 10); });
+  await p.evaluate(() => { const sc = window.__game.scene, m = sc.melons[0]; sc.players[0].body.body.reset(m.x, m.y - 40); }); // body centre above the ground (feet = centre + 48)
   await sleep(400);
   s = await snap();
   check(`${size} melon pickup`, s.collected >= 1, `collected=${s.collected}`);
