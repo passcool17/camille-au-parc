@@ -37,6 +37,8 @@ async function run(size) {
   if (shots) await p.screenshot({ path: `${shots}/play-start-${size}.png` });
   const visible = await p.evaluate(() => ({ touch: !document.getElementById('touch').hidden, hud: !document.getElementById('hud').hidden }));
   check(`${size} touch controls + HUD visible`, visible.touch && visible.hud);
+  const tot = await p.evaluate(() => { const L = window.__game.scene.level; return { total: window.__game.scene.total, want: L.melons.length + L.back.melons.length, hud: document.getElementById('hMelonTxt').textContent }; });
+  check(`${size} melon total counts both paths`, tot.total === tot.want && tot.hud.endsWith('/' + tot.want), JSON.stringify(tot));
 
   // Pad directions via real touch on #joyL
   const pc = await padCenter();
@@ -90,10 +92,13 @@ async function run(size) {
   // Jump button
   a = await settle();
   const jb = await p.evaluate(() => { const r = document.getElementById('bJump').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-  await touch('touchStart', jb.x, jb.y); await sleep(200);
-  const mj = await snap();
+  await touch('touchStart', jb.x, jb.y);
+  // Poll: on a busy headless box one frame can take 200 ms+, so look for the rise over ~0.25 s of game time.
+  const tj = await p.evaluate(() => window.__game.scene.time);
+  let mjY = a.y;
+  for (let i = 0; i < 25; i++) { await sleep(40); mjY = Math.min(mjY, (await snap()).y); if ((await p.evaluate(() => window.__game.scene.time)) - tj > 0.25) break; }
   await touch('touchEnd');
-  check(`${size} jump button -> jumps up`, a.y - mj.y > 40, `dy=${Math.round(mj.y - a.y)}`);
+  check(`${size} jump button -> jumps up`, a.y - mjY > 40, `dy=${Math.round(mjY - a.y)}`);
   await settle();
 
   // Keyboard: same directions (start from open ground)
@@ -107,9 +112,12 @@ async function run(size) {
   s2 = await settle();
   check(`${size} arrow left -> left`, a.x - s2.x > 40, `dx=${Math.round(s2.x - a.x)}`);
   a = s2;
-  await p.keyboard.down('KeyW'); await sleep(200);
-  const mk = await snap(); await p.keyboard.up('KeyW');
-  check(`${size} key W -> up (jump)`, a.y - mk.y > 40, `dy=${Math.round(mk.y - a.y)}`);
+  await p.keyboard.down('KeyW');
+  let mkY = a.y;
+  const tw = await p.evaluate(() => window.__game.scene.time);
+  for (let i = 0; i < 25; i++) { await sleep(40); mkY = Math.min(mkY, (await snap()).y); if ((await p.evaluate(() => window.__game.scene.time)) - tw > 0.25) break; }
+  await p.keyboard.up('KeyW');
+  check(`${size} key W -> up (jump)`, a.y - mkY > 40, `dy=${Math.round(mkY - a.y)} onGroundBefore=${a.onGround}`);
   await settle();
 
   // Lane switch: the Lane button (touch) goes to the back path, pad directions stay the same there,
@@ -145,8 +153,10 @@ async function run(size) {
   s2 = await snap();
   check(`${size} back path dodges front hedgehog + takes back melon`, s2.lives === a.lives && s2.collected === a.collected + 1, `lives ${a.lives}->${s2.lives} melons ${a.collected}->${s2.collected}`);
   if (shots) await p.screenshot({ path: `${shots}/lanes-${size}.png` });
-  await p.keyboard.press('KeyE'); await sleep(300);
+  // Back to the front path away from critters (switching into a critter's path would hurt, by design).
   await p.evaluate(() => window.__game.scene.players[0].body.body.reset(900, 640 - 48));
+  await sleep(150);
+  await p.keyboard.press('KeyE'); await sleep(300);
   await settle();
 
   // Jump height (held): measure apex
@@ -173,6 +183,7 @@ async function run(size) {
   check(`${size} pad right still right after rotate`, s2.x - a.x > 40, `dx=${Math.round(s2.x - a.x)}`);
 
   // Stomp a goose on level 1 and collect a melon
+  const livesBeforeStomp = await p.evaluate(() => window.__game.scene.lives);
   await p.evaluate(() => {
     const sc = window.__game.scene, g = sc.enemies.find((e) => e.type === 'goose');
     g.mul = 0; // hold the goose still so the drop is deterministic
@@ -180,7 +191,7 @@ async function run(size) {
   });
   await sleep(900);
   const st = await p.evaluate(() => ({ dead: window.__game.scene.enemies.filter((e) => !e.alive).length, lives: window.__game.scene.lives, score: window.__game.scene.score }));
-  check(`${size} stomp goose`, st.dead >= 1 && st.lives === 3, JSON.stringify(st));
+  check(`${size} stomp goose`, st.dead >= 1 && st.lives === livesBeforeStomp, JSON.stringify({ ...st, livesBeforeStomp }));
   await p.evaluate(() => { const sc = window.__game.scene, m = sc.melons[0]; sc.players[0].body.body.reset(m.x, m.y + 10); });
   await sleep(400);
   s = await snap();

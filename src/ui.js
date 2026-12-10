@@ -76,7 +76,7 @@ export function createUI(app) {
       const best = rec.best[S.diff];
       li.innerHTML = `<button class="level-card" type="button" ${locked ? 'disabled' : ''} data-level="${n}">
         <span class="level-num" style="background:linear-gradient(${th.skyTop},${th.tree[0]})">${n}</span>
-        <span><span class="level-name">${t(L.key)}</span><br><span class="level-meta">${locked ? t('locked') : best ? t('bestTime', { t: fmtTime(best) }) : t('noTime')} · ${L.melons.length} <img class="mini-slice" src="assets/img/slice-ui.webp" alt="${t('melons')}" width="18" height="14"></span></span>
+        <span><span class="level-name">${t(L.key)}</span><br><span class="level-meta">${locked ? t('locked') : best ? t('bestTime', { t: fmtTime(best) }) : t('noTime')} · ${L.melons.length + L.back.melons.length} <img class="mini-slice" src="assets/img/slice-ui.webp" alt="${t('melons')}" width="18" height="14"></span></span>
         <span class="mini-stars" role="img" aria-label="${t('stars', { n: rec.stars })}">${STAR(rec.stars > 0)}${STAR(rec.stars > 1)}${STAR(rec.stars > 2)}</span></button>`;
       list.appendChild(li);
     });

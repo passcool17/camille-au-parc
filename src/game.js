@@ -240,7 +240,7 @@ export class GameScene extends Phaser.Scene {
     this.lives = this.diff.lives;
     this.maxLives = this.diff.lives;
     this.collected = 0;
-    this.total = L.melons.length;
+    this.total = this.melons.length; // front + back lane
     this.score = 0;
     this.combo = 0;
     this.comboT = 0;
