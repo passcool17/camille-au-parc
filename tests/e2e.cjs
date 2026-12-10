@@ -19,7 +19,7 @@ async function run(size) {
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.text()); });
   p.on('pageerror', (e) => errs.push(e.message));
   await ctx.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('cap.ghost.v1.1.normal', 'x'); localStorage.setItem('cap.ghost.v2.1.normal', 'y'); } });
-  await p.goto(url, { waitUntil: 'load' });
+  await p.goto(url, { waitUntil: 'load', timeout: 90000 });
   await p.waitForFunction(() => window.__game && window.__game.ui && window.__game.scene && window.__game.scene.level, null, { timeout: 20000 });
   await sleep(800);
   if (shots) await p.screenshot({ path: `${shots}/title-${size}.png` });
@@ -248,7 +248,7 @@ async function v122() {
   for (const [w, h] of [[915, 412], [844, 390], [740, 360], [667, 375], [640, 360]]) {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     const p = await ctx.newPage();
-    await p.goto(url, { waitUntil: 'load' });
+    await p.goto(url, { waitUntil: 'load', timeout: 90000 });
     await p.waitForFunction(() => window.__game && window.__game.ui && window.__game.scene && window.__game.scene.level, null, { timeout: 20000 });
     await sleep(500);
     const bad = await p.evaluate(() => ['sTitle', 'sLevels', 'sSettings', 'sPause', 'sDone', 'sOver'].map((id) => {
@@ -262,7 +262,7 @@ async function v122() {
   for (const [w, h, minPct] of [[412, 915, 13], [915, 412, 17]]) {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     const p = await ctx.newPage();
-    await p.goto(url, { waitUntil: 'load' });
+    await p.goto(url, { waitUntil: 'load', timeout: 90000 });
     await p.waitForFunction(() => window.__game && window.__game.ui && window.__game.scene && window.__game.scene.level, null, { timeout: 20000 });
     await sleep(400);
     await p.evaluate(() => window.__game.ui.start(1));

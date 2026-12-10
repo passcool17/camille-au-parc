@@ -263,6 +263,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.isPaused = false;
     this.hudDirty = true;
     this.qwatch = new QualityWatch();
+    this.lastWall = 0;
     if (!this.attract) this.time = 0;
     // Zoom parallax, level intro: start close (planes spread by depth) and ease out to the play zoom.
     this.zoomM = this.attract ? 1 : ZOOM.intro;
@@ -293,7 +294,7 @@ export class GameScene extends Phaser.Scene {
     const realDt = Math.min(deltaMs / 1000, 0.05);
     this.fx.update(realDt);
     if (!this.level) return;
-    this.trackFps(realDt);
+    this.trackFps();
     if (this.state === 'attract') { this.updateAttract(realDt); return; }
     if (this.paused || this.frozen || this.state === 'idle') { this.updateCamera(0); this.parallaxUpdate(0); return; }
     const dt = realDt;
@@ -332,7 +333,10 @@ export class GameScene extends Phaser.Scene {
     this.emitHud(false);
   }
 
-  trackFps(dt) {
+  trackFps() {
+    // Real clock, not Phaser's delta: that one is smoothed and capped, so it ran slow at low fps (first drop took 5-7 s).
+    const now = performance.now(), dt = this.lastWall ? Math.min((now - this.lastWall) / 1000, 1) : 0;
+    this.lastWall = now;
     const w = this.qwatch;
     if (!w || this.state !== 'play' || this.paused) return;
     if (w.tick(dt)) { this.lastFps = w.fps; this.app.lighten(w.fps); }
