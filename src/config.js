@@ -1,5 +1,5 @@
 // Tuning in one place. World units: ground top is y = 640, y grows down.
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 export const GROUND_Y = 640;
 export const KILL_Y = 980;
 
@@ -43,24 +43,3 @@ export const SCORE = { melon: 100, stomp: 150, pet: 50, power: 50, life: 200, tr
 
 // Visual scale of atlas frames in the world.
 export const PLAYER = { scale: 0.64, bodyW: 38, bodyH: 96 };
-
-// Two walking lanes: 0 = front path, 1 = back path. Same physics (ground, planks, props are deep and
-// shared); only critters and pickups belong to a lane, and they only touch things in the same lane.
-// The back lane is drawn higher (dy world px), smaller and hazier.
-export const LANE = {
-  dy: 46,          // back lane feet drawn this many world px above the physics feet
-  scale: 0.88,
-  alpha: 0.9,
-  tint: 0xdde8f2,  // cool haze (multiply tint), with alpha = paler
-  switchTime: 0.16,
-  otherFade: 0.4,  // solo: things in the other lane fade by up to this much
-};
-/** Visual transform for a lane position t (0 front .. 1 back). */
-export function laneLook(t) {
-  const k = Math.max(0, Math.min(1, t));
-  const mix = (a, b) => Math.round(a + (b - a) * k);
-  const tint = (mix(255, LANE.tint >> 16) << 16) | (mix(255, (LANE.tint >> 8) & 255) << 8) | mix(255, LANE.tint & 255);
-  return { dy: LANE.dy * k, s: 1 + (LANE.scale - 1) * k, alpha: 1 + (LANE.alpha - 1) * k, tint, back: k >= 0.5 };
-}
-/** Draw depth: back-lane things sit between the back path (6) and the front props (8+). */
-export function laneDepth(base, back) { return back ? 7 + (base - 15) * 0.02 : base; }

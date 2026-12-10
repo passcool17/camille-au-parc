@@ -1,5 +1,6 @@
 // Playground props: swing, seesaw, skate ramp, trampoline.
 import { PHYS } from '../config.js';
+import { sweptBand } from './sweep.js';
 
 export class Swing {
   constructor(scene, x, gy) {
@@ -77,7 +78,7 @@ export class Seesaw {
     this.hint.setPosition(hi.x, hi.y - 70 + Math.sin(this.t * 5) * 6).setAngle(this.t * 90);
     for (const p of players) {
       if (p.dead || p.swing || p.vel.y < 120) continue;
-      if (Math.abs(p.x - hi.x) < 56 && p.y > hi.y - 26 && p.y < hi.y + 30) {
+      if (Math.abs(p.x - hi.x) < 66 && sweptBand(p.prevFeet, p.y, hi.y - 40, hi.y + 36)) {
         const low = this.endPos(this.tilt);
         this.tilt = -this.tilt;
         p.launch(null, -PHYS.jumpV * 1.62, 0.05);
@@ -118,7 +119,7 @@ export class Spring {
   update(dt, players, events) {
     for (const p of players) {
       if (p.dead || p.swing || p.vel.y < 60) continue;
-      if (Math.abs(p.x - this.x) < 64 && p.y > this.gy - 52 && p.y < this.gy - 6) {
+      if (Math.abs(p.x - this.x) < 70 && sweptBand(p.prevFeet, p.y, this.gy - 56, this.gy + 4)) {
         p.launch(null, -1500, 0.05);
         events.push({ type: 'spring', p });
         this.scene.tweens.add({ targets: this.img, scaleY: 0.7, duration: 70, yoyo: true, ease: 'Quad.out' });

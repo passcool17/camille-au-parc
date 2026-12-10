@@ -6,7 +6,7 @@ Remake propre de la version Grok (https://fleet-cliff-rapid-glow.grok.me).
 **Jouer :** https://passcool17.github.io/camille-au-parc/
 
 - 5 niveaux, 3 difficultés (Facile / Normal / Défi), course contre ton fantôme
-- Profondeur (v1.1) : 2 chemins (devant / fond) avec le bouton Allée, avant-plan qui défile plus vite, perspective atmosphérique, recul de caméra en skate
+- Profondeur (v1.2, d'après la vidéo d'asynkimo) : 8 plans pixel art + ciel, troncs et lianes d'avant-plan recyclés, raccords invisibles, zoom parallaxe, perspective atmosphérique
 - Solo, ou duo sur le même clavier
 - Pad tactile + gros bouton Saut, clavier, manette
 - Installable (PWA), progrès sauvegardé dans le navigateur
@@ -24,8 +24,9 @@ python3 -m http.server 8765
 ## Tests
 
 ```bash
-node --test tests/*.test.mjs          # niveaux atteignables, chemins, sauvegarde, fantôme, pad, parallaxe, textes
+node --test tests/*.test.mjs          # niveaux, sauvegarde, fantôme, pad, plans, recyclage, zoom, tremplin, textes
 node tests/e2e.cjs <url> [--shots dossier]   # Playwright : 412x915 et 915x412 (playwright-core + Chrome)
+node tests/proof-v12.cjs <url> [secondes]    # raccords des textures + mémoire sur une longue course
 ```
 
 ## Structure
@@ -35,8 +36,9 @@ node tests/e2e.cjs <url> [--shots dossier]   # Playwright : 412x915 et 915x412 (
 - `src/game.js` : la scène de jeu
 - `src/levels.js` : les 5 niveaux (données)
 - `src/world/` : joueuse, ennemis, balançoire / bascule / rampe / tremplin
-- `src/textures.js` : décor dessiné en code (brume selon la distance, chemin du fond, avant-plan)
-- `src/background.js` : parallaxe (5 couches derrière + avant-plan à ×1,3 sur une 3e caméra)
+- `src/textures.js` : décor pixel art dessiné en code (brume selon la distance)
+- `src/background.js` : parallaxe (8 plans derrière, avant-plan sur une 3e caméra, fondu près du jeu)
+- `src/chunks.js` : recyclage des troncs et lianes ; `src/zoom.js` : zoom parallaxe ; `src/world/sweep.js` : test de passage des pieds
 - `src/input.js` : clavier, manette, pad partagé (`vendor/touch-controls/`)
 - `sw.js` : service worker (cache versionné)
 

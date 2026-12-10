@@ -1,67 +1,123 @@
-// Parallax park. Back layers are drawn by their own camera at zoom 1 (device px), so the world zoom
-// never scales them; the foreground strip is drawn by a third camera on top of the world.
-// react: how much a layer follows a camera zoom change (skate zoom-out). Far = less.
-export const LAYERS = [
-  { key: 'clouds', f: 0.06, k: 0.8, drift: 6, react: 0.1, light: false },
-  { key: 'hillsFar', f: 0.12, k: 1.0, vf: 0.35, lift: 120, react: 0.2 },
-  { key: 'hillsNear', f: 0.25, k: 1.0, vf: 0.6, lift: 60, react: 0.35, light: false },
-  { key: 'trees', f: 0.42, k: 0.85, vf: 0.85, lift: 20, react: 0.55 },
-  { key: 'bushes', f: 0.65, k: 0.8, vf: 1, lift: -6, react: 0.8 },
-  { key: 'fgPlants', f: 1.3, k: 0.9, vf: 1, react: 1, fg: true, light: false },
-];
+// Parallax park, v1.2 — planes copied from the reference video (GAME.md "What the video shows").
+// Back planes: drawn by bgCam at zoom 1 (device px). Front planes: drawn by fgCam on top of the world.
+//  f     = scroll factor (0 = fixed sky, 1 = world, >1 = foreground passing faster than the world)
+//  react = share of a zoom change the plane follows (far planes barely move, near planes a lot)
+//  vf    = vertical follow of the ground line (far planes stay near the horizon), lift = world px up
+//  drop  = quality tier at which the plane is dropped (auto-lightening drops the heaviest/farthest first)
+import { TEXEL, TRUNK_W } from './textures.js';
+import { ChunkPool } from './chunks.js';
 
-/** Scale of a layer when the world zoom is z and the zoom-out multiplier is m (1 = none). */
-export function layerScale(L, z, m) { return (z / m) * (1 + (m - 1) * L.react) * L.k; }
+export const LAYERS = [ // back to front; f values from the video (GAME.md): 0, 0.15, 0.4, 0.6, 0.8
+  { key: 'skyClouds', f: 0.03, react: 0.03, sky: true, drift: 3, drop: 1 },
+  { key: 'mtnFar', f: 0.15, react: 0.05, vf: 0.15, lift: 188, drop: 2 },
+  { key: 'cloudBank', f: 0.18, react: 0.08, vf: 0.2, lift: 330, drift: 5, drop: 1 },
+  { key: 'peaks', f: 0.26, react: 0.15, vf: 0.35, lift: 110, drop: 2 },
+  { key: 'pines', f: 0.4, react: 0.3, vf: 0.5, lift: 124 },
+  { key: 'hills', f: 0.6, react: 0.45, vf: 0.7, lift: -142 },
+  { key: 'trees', f: 0.8, react: 0.65, vf: 0.95, lift: -170 },
+  { key: 'bushes', f: 0.88, react: 0.8, vf: 1, lift: -6 },
+];
+// Foreground: faster than the world; on zoom-out it shrinks the most (react > 1).
+export const FRONT = {
+  grass: { key: 'fgGrass', f: 1.2, react: 1.1, drop: 1 },
+  trunks: { f: 2.0, react: 1.5, n: 3, gap: [1300, 2000] }, // run 330 px/s → one trunk every ~2-3 s, ~1 s on screen
+  vines: { f: 1.5, react: 1.3, n: 7, gap: [360, 620], drop: 1 },
+};
+
+/** Texture scale (device px per texel) when the world zoom is z and the zoom multiplier is m. */
+export function layerScale(L, z, m = 1) { return (z / m) * (1 + (m - 1) * L.react) * TEXEL; }
+export const kept = (L, tier) => !(L.drop !== undefined && tier >= L.drop);
+
+const FADE = 0.3;
+const overlaps = (x0, x1, rects, y1 = Infinity) => rects.some((r) => r.x1 > x0 && r.x0 < x1 && r.y0 < y1);
 
 export class Parallax {
-  constructor(scene) {
-    this.scene = scene;
-    this.objs = [];
-    this.cloudX = 0;
-  }
-  /** Returns {bg, fg} display lists so the scene can route them to the right camera. */
-  build(light) {
+  constructor(scene) { this.scene = scene; this.objs = []; this.t = 0; this.seed = 1; }
+  /** Rebuild for a quality tier. Returns {bg, fg} display lists for camera routing. */
+  build(tier = 0, seed = this.seed) {
     for (const o of this.objs) o.destroy();
-    this.objs = [];
-    const s = this.scene;
-    this.sky = s.add.image(0, 0, 'sky').setOrigin(0, 0).setDepth(-100);
-    this.sun = s.add.image(0, 0, 'sun').setDepth(-99);
+    this.objs = []; this.seed = seed;
+    const s = this.scene, bg = [], fg = [];
+    const add = (o, list) => { this.objs.push(o); list.push(o); return o; };
+    this.sky = add(s.add.image(0, 0, 'sky').setOrigin(0, 0).setDepth(-100), bg);
+    this.sun = add(s.add.image(0, 0, 'sun').setDepth(-99), bg);
+    this.sun.setVisible(!!this.sunOn);
     if (!s.textures.exists('pitFill')) {
       const c = s.textures.createCanvas('pitFill', 4, 256), g = c.context, gr = g.createLinearGradient(0, 0, 0, 256);
-      gr.addColorStop(0, '#3f6b3c'); gr.addColorStop(0.35, '#2b4a2c'); gr.addColorStop(1, '#1d2b22');
+      gr.addColorStop(0, '#2c6a2a'); gr.addColorStop(0.35, '#1f4a22'); gr.addColorStop(1, '#13261a');
       g.fillStyle = gr; g.fillRect(0, 0, 4, 256); c.refresh();
     }
-    // Shadowed undergrowth below the bushes: what you see down a pit.
-    this.pit = s.add.image(0, 0, 'pitFill').setOrigin(0, 0).setDepth(-91);
-    this.objs.push(this.sky, this.sun, this.pit);
-    const bg = [this.sky, this.sun, this.pit], fg = [];
-    this.layers = LAYERS.filter((L) => !(light && L.light === false)).map((L, i) => {
-      const ts = s.add.tileSprite(0, 0, 16, 16, L.key).setOrigin(0, L.fg ? 0 : 1).setDepth(L.fg ? 200 : -90 + i);
-      if (L.fg) ts.setAlpha(0.9);
-      this.objs.push(ts);
-      (L.fg ? fg : bg).push(ts);
-      return { L, ts, h: s.textures.get(L.key).getSourceImage().height };
-    });
+    this.pit = add(s.add.image(0, 0, 'pitFill').setOrigin(0, 0).setDepth(-80), bg);
+    this.layers = LAYERS.filter((L) => kept(L, tier)).map((L, i) => ({
+      L, ts: add(s.add.tileSprite(0, 0, 16, 16, L.key).setOrigin(0, L.sky ? 0 : 1).setDepth(-95 + i), bg),
+      h: s.textures.get(L.key).getSourceImage().height,
+    }));
+    const G = FRONT.grass;
+    this.grass = kept(G, tier) ? { L: G, ts: add(s.add.tileSprite(0, 0, 16, 16, G.key).setOrigin(0, 0).setDepth(210), fg) } : null;
+    const T = FRONT.trunks, th = s.textures.get('trunk').getSourceImage().height;
+    this.trunkPool = new ChunkPool(T.n, T.gap[0], T.gap[1], 2, seed * 3 + 1);
+    this.trunks = this.trunkPool.items.map(() => ({
+      trunk: add(s.add.tileSprite(0, 0, TRUNK_W, th, 'trunk').setOrigin(0.5, 0).setDepth(220), fg),
+      crown: add(s.add.image(0, 0, 'vines').setOrigin(0.5, 0.12).setDepth(221), fg), a: 1,
+    }));
+    const V = FRONT.vines;
+    this.vinePool = kept(V, tier) ? new ChunkPool(V.n, V.gap[0], V.gap[1], 2, seed * 5 + 2) : null;
+    this.vines = this.vinePool ? this.vinePool.items.map(() => ({ img: add(s.add.image(0, 0, 'vines').setOrigin(0.5, 0.05).setDepth(215), fg), a: 1 })) : [];
     return { bg, fg };
   }
-  /** scrollX in world px, groundY in device px on screen, z = device px per world px, m = zoom-out multiplier. */
-  update(dt, scrollX, groundY, z, W, H, m = 1) {
+  /** Live display objects owned by the parallax (for the memory test: must stay constant). */
+  count() { return this.objs.length; }
+  /**
+   * scrollX: world px at the left screen edge. groundY: device px of the ground line on screen.
+   * z: true world zoom (device px per world px, includes m). m: zoom-parallax multiplier.
+   * avoid: screen rects {x0,x1,y0,y1} (device px) of gameplay objects the foreground must not hide.
+   */
+  update(dt, scrollX, groundY, z, W, H, m = 1, avoid = [], fit = 1) {
     if (!this.sky) return;
+    this.t += dt;
     this.sky.setDisplaySize(W, H);
-    this.sun.setPosition(W * 0.78, Math.max(H * 0.14, groundY - 520 * z)).setScale(z * 0.9);
-    this.cloudX += dt;
-    const pitTop = groundY - 14 * z;
+    if (this.sunOn) this.sun.setPosition(W * 0.72, Math.max(H * 0.1, groundY - 760 * z * fit)).setScale(z * fit * 0.9);
+    const pitTop = groundY - 10 * z;
     this.pit.setPosition(0, pitTop).setDisplaySize(W, Math.max(1, H - pitTop));
+    // fit < 1 when the screen shows less sky than the portrait reference (landscape): the back planes
+    // shrink so mountains, hills and trees keep the video's stacking. Scrolling stays locked to z.
+    const zb = z * fit;
     for (const { L, ts, h } of this.layers) {
-      const sc = layerScale(L, z, m);
-      ts.setScale(sc);
-      ts.width = Math.ceil(W / sc) + 2;
-      ts.height = h;
-      // Horizontal scroll uses the true world zoom so layers stay locked to the world speed ratio.
-      ts.tilePositionX = (scrollX * L.f * z + (L.drift ? this.cloudX * L.drift * z : 0)) / sc;
-      if (L.key === 'clouds') ts.setPosition(0, Math.max(h * sc, groundY - 330 * z));
-      else if (L.fg) ts.setPosition(0, groundY + 4 * z); // top just under the front path line
-      else ts.setPosition(0, groundY * L.vf + H * 0.8 * (1 - L.vf) - L.lift * z + 2);
+      const sc = layerScale(L, zb, m);
+      ts.setScale(sc); ts.width = Math.ceil(W / sc) + 2; ts.height = h;
+      ts.tilePositionX = Math.round((scrollX * L.f * z + (L.drift ? this.t * L.drift * z : 0)) / sc);
+      if (L.sky) ts.setPosition(0, Math.max(H * 0.04, groundY - 560 * zb));
+      else ts.setPosition(0, Math.round(groundY * L.vf + H * 0.8 * (1 - L.vf) - L.lift * zb + 2));
+    }
+    if (this.grass) {
+      const { L, ts } = this.grass, sc = layerScale(L, z, m);
+      ts.setScale(sc); ts.width = Math.ceil(W / sc) + 2; ts.height = 32;
+      ts.tilePositionX = Math.round((scrollX * L.f * z) / sc);
+      ts.setPosition(0, groundY + 16 * z - 12 * sc); // blades just reach the feet line, never the body
+    }
+    const k = 1 - Math.exp(-8 * dt);
+    this.updatePool(this.trunkPool, FRONT.trunks, scrollX, z, m, W, (it, item, x, sc) => {
+      const w = TRUNK_W * sc, x0 = x - w / 2, x1 = x + w / 2;
+      it.a += ((overlaps(x0 - 6, x1 + 6, avoid) ? FADE : 1) - it.a) * k;
+      it.trunk.setScale(sc).setPosition(x, 0).setAlpha(it.a); it.trunk.height = Math.ceil(H / sc) + 1;
+      it.trunk.setFlipX(item.v === 1);
+      it.crown.setScale(sc * 1.25).setPosition(x, 0).setFlipX(item.v === 1).setAlpha(it.a);
+    }, this.trunks);
+    if (this.vinePool) this.updatePool(this.vinePool, FRONT.vines, scrollX, z, m, W, (it, item, x, sc) => {
+      const w = 160 * sc;
+      it.a += ((overlaps(x - w / 2, x + w / 2, avoid, 105 * sc) ? FADE : 1) - it.a) * k;
+      it.img.setScale(sc).setPosition(x, 0).setFlipX(item.v === 1).setAlpha(it.a);
+    }, this.vines, fit);
+  }
+  updatePool(pool, P, scrollX, z, m, W, place, views, fit = 1) {
+    const zz = z * (1 + (m - 1) * P.react) / m;           // the plane's own zoom (zoom parallax)
+    const left = scrollX * P.f, right = left + W / zz;   // visible window in layer px
+    const sc = zz * TEXEL * fit;
+    for (const item of pool.update(left, right, 140)) {
+      const v = views[item.id], objs = v.trunk ? [v.trunk, v.crown] : [v.img];
+      for (const o of objs) o.setVisible(item.on);
+      if (!item.on) { v.a = 1; continue; }
+      place(v, item, Math.round((item.u - left) * zz), sc);
     }
   }
 }

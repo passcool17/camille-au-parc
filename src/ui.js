@@ -33,8 +33,8 @@ export function createUI(app) {
     $('#creditLine').textContent = t('credits', { v: VERSION });
     $('#bMute').setAttribute('aria-label', app.audio.muted ? t('soundOff') : t('soundOn'));
     $('#bPause').setAttribute('aria-label', t('pause'));
+    $('#bFull').setAttribute('aria-label', t('fullscreen'));
     $('#bJump').setAttribute('aria-label', t('jump'));
-    $('#bLane').setAttribute('aria-label', t('lane'));
     $('#joyL').setAttribute('aria-label', t('pad'));
     $('#loading p').textContent = t('loading');
     document.title = t('title');
@@ -76,7 +76,7 @@ export function createUI(app) {
       const best = rec.best[S.diff];
       li.innerHTML = `<button class="level-card" type="button" ${locked ? 'disabled' : ''} data-level="${n}">
         <span class="level-num" style="background:linear-gradient(${th.skyTop},${th.tree[0]})">${n}</span>
-        <span><span class="level-name">${t(L.key)}</span><br><span class="level-meta">${locked ? t('locked') : best ? t('bestTime', { t: fmtTime(best) }) : t('noTime')} · ${L.melons.length + L.back.melons.length} <img class="mini-slice" src="assets/img/slice-ui.webp" alt="${t('melons')}" width="18" height="14"></span></span>
+        <span><span class="level-name">${t(L.key)}</span><br><span class="level-meta">${locked ? t('locked') : best ? t('bestTime', { t: fmtTime(best) }) : t('noTime')} · <span class="nowrap">${L.melons.length} <img class="mini-slice" src="assets/img/slice-ui.webp" alt="${t('melons')}" width="18" height="14"></span></span></span>
         <span class="mini-stars" role="img" aria-label="${t('stars', { n: rec.stars })}">${STAR(rec.stars > 0)}${STAR(rec.stars > 1)}${STAR(rec.stars > 2)}</span></button>`;
       list.appendChild(li);
     });
@@ -126,6 +126,16 @@ export function createUI(app) {
   function setMuted(m) { app.audio.unlock(); app.audio.setMuted(m); S.muted = m; persist(); applyTexts(); }
   $('#bMute').addEventListener('click', () => setMuted(!app.audio.muted));
   $('#bPause').addEventListener('click', () => pause(true));
+  // Fullscreen (hidden where the API is missing, e.g. iPhone Safari).
+  const root = document.documentElement;
+  if (root.requestFullscreen) {
+    $('#bFull').hidden = false;
+    $('#bFull').addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    });
+    document.addEventListener('fullscreenchange', () => $('#bFull').setAttribute('aria-pressed', String(!!document.fullscreenElement)));
+  }
   $('#bResume').addEventListener('click', () => pause(false));
   $('#bRestart').addEventListener('click', () => start(current.level));
   for (const b of $$('[data-to-levels]')) b.addEventListener('click', () => { app.scene.startLevel({ level: 1, attract: true }); renderLevels(); show('sLevels'); });
@@ -140,7 +150,6 @@ export function createUI(app) {
   const G = app.game.events;
   G.on('hud', (h) => {
     if (h.attract) return;
-    if (h.lane !== hud.lane) { $('#bLane').classList.toggle('back', h.lane === 1); hud.lane = h.lane; }
     if (h.melons !== hud.melons || h.total !== hud.total) { $('#hMelonTxt').textContent = `${h.melons}/${h.total}`; if (hud.melons != null && h.melons > hud.melons) { const c = $('#hMelons'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
     if (h.lives !== hud.lives || h.maxLives !== hud.maxLives) {
       const n = Math.max(h.maxLives, h.lives);

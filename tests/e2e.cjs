@@ -18,11 +18,13 @@ async function run(size) {
   const errs = [];
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.text()); });
   p.on('pageerror', (e) => errs.push(e.message));
+  await ctx.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('cap.ghost.v1.1.normal', 'x'); localStorage.setItem('cap.ghost.v2.1.normal', 'y'); } });
   await p.goto(url, { waitUntil: 'load' });
   await p.waitForFunction(() => window.__game && window.__game.ui && window.__game.scene && window.__game.scene.level, null, { timeout: 20000 });
   await sleep(800);
   if (shots) await p.screenshot({ path: `${shots}/title-${size}.png` });
   const snap = () => p.evaluate(() => window.__game.scene.snapshot());
+  const innerHeightCss = h;
   const cdp = await ctx.newCDPSession(p);
   const touch = async (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 7, radiusX: 6, radiusY: 6, force: 1 }] });
   const padCenter = async () => p.evaluate(() => { const r = document.getElementById('joyL').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; });
@@ -37,8 +39,10 @@ async function run(size) {
   if (shots) await p.screenshot({ path: `${shots}/play-start-${size}.png` });
   const visible = await p.evaluate(() => ({ touch: !document.getElementById('touch').hidden, hud: !document.getElementById('hud').hidden }));
   check(`${size} touch controls + HUD visible`, visible.touch && visible.hud);
-  const tot = await p.evaluate(() => { const L = window.__game.scene.level; return { total: window.__game.scene.total, want: L.melons.length + L.back.melons.length, hud: document.getElementById('hMelonTxt').textContent }; });
-  check(`${size} melon total counts both paths`, tot.total === tot.want && tot.hud.endsWith('/' + tot.want), JSON.stringify(tot));
+  const hudFit = await p.evaluate(() => [...document.querySelectorAll('#hud .chip, #hud .icon-btn')].filter((e) => !e.hidden).map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width) }; }));
+  check(`${size} HUD fits the width (44px-ish buttons)`, hudFit.every((e) => e.l >= 0 && e.r <= w) && hudFit.filter((e) => /^b/.test(e.id)).every((e) => e.w >= 40), JSON.stringify(hudFit));
+  const tot = await p.evaluate(() => { const L = window.__game.scene.level; return { total: window.__game.scene.total, want: L.melons.length, hud: document.getElementById('hMelonTxt').textContent }; });
+  check(`${size} melon total`, tot.total === tot.want && tot.hud.endsWith('/' + tot.want), JSON.stringify(tot));
 
   // Pad directions via real touch on #joyL
   const pc = await padCenter();
@@ -120,43 +124,29 @@ async function run(size) {
   check(`${size} key W -> up (jump)`, a.y - mkY > 40, `dy=${Math.round(mkY - a.y)} onGroundBefore=${a.onGround}`);
   await settle();
 
-  // Lane switch: the Lane button (touch) goes to the back path, pad directions stay the same there,
-  // key E comes back. Back lane = drawn higher and smaller on screen. Start mid-ground (pit at 1150).
-  await p.evaluate(() => window.__game.scene.players[0].body.body.reset(420, 640 - 48));
-  a = await settle();
-  const lb = await p.evaluate(() => { const r = document.getElementById('bLane').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; });
-  await touch('touchStart', lb.x, lb.y); await sleep(60); await touch('touchEnd'); await sleep(400);
-  let ln = await p.evaluate(() => { const sc = window.__game.scene, pl = sc.players[0]; return { ...sc.snapshot(), spriteY: pl.sprite.y, spriteS: pl.sprite.scaleY, cls: document.getElementById('bLane').className }; });
-  check(`${size} lane button -> back path`, ln.lane === 1 && ln.laneT === 1 && ln.y - ln.spriteY > 40 && /back/.test(ln.cls) && lb.w >= 44, `lane=${ln.lane} drawnHigher=${Math.round(ln.y - ln.spriteY)} btn=${Math.round(lb.w)}px`);
-  a = await settle();
-  r = await padHold(1, 0, 350);
-  s2 = await settle();
-  check(`${size} back path: pad right -> right`, s2.x - a.x > 40 && s2.lane === 1, `dx=${Math.round(s2.x - a.x)}`);
-  a = s2;
-  r = await padHold(-1, 0, 350);
-  s2 = await settle();
-  check(`${size} back path: pad left -> left`, a.x - s2.x > 40 && s2.lane === 1, `dx=${Math.round(s2.x - a.x)}`);
-  a = s2;
-  r = await padHold(0, -1, 220);
-  check(`${size} back path: pad up -> jump`, a.y - r.minY > 40, `dy=${Math.round(r.minY - a.y)}`);
-  await settle();
-  await p.keyboard.press('KeyE'); await sleep(400);
-  ln = await snap();
-  check(`${size} key E -> front path`, ln.lane === 0 && ln.laneT === 0, `lane=${ln.lane}`);
-  // Lane-only collisions: on the back path, walk past the front hedgehog of level 1 unhurt and take the back melon.
-  await p.evaluate(() => { const sc = window.__game.scene, pl = sc.players[0]; pl.body.body.reset(3250, 592); pl.invuln = 0; });
-  await p.keyboard.press('KeyE'); await sleep(300);
-  a = await snap();
-  await p.keyboard.down('KeyD');
-  for (let i = 0; i < 80 && (await snap()).x < 3560; i++) await sleep(100);
-  await p.keyboard.up('KeyD');
-  s2 = await snap();
-  check(`${size} back path dodges front hedgehog + takes back melon`, s2.lives === a.lives && s2.collected === a.collected + 1, `lives ${a.lives}->${s2.lives} melons ${a.collected}->${s2.collected}`);
-  if (shots) await p.screenshot({ path: `${shots}/lanes-${size}.png` });
-  // Back to the front path away from critters (switching into a critter's path would hurt, by design).
-  await p.evaluate(() => window.__game.scene.players[0].body.body.reset(900, 640 - 48));
-  await sleep(150);
-  await p.keyboard.press('KeyE'); await sleep(300);
+  // v1.2 depth: 8 back planes + foreground camera; trunks recycle, fade over Camille/hazards/melons.
+  const dp = await p.evaluate(() => { const sc = window.__game.scene, P = sc.parallax; return { planes: P.layers.map((l) => l.L.key), cams: sc.cameras.cameras.map((c) => c.name), trunks: P.trunks.length, vines: P.vines.length, tier: window.__game.tier, lanes: !!document.getElementById('bLane') }; });
+  check(`${size} depth planes + fg camera, no lanes`, dp.tier > 0 || (dp.planes.length >= 8 && dp.vines > 0), JSON.stringify(dp));
+  check(`${size} cameras bg/world/fg in order`, dp.cams.join() === 'bg,,fg' && dp.trunks === 3 && !dp.lanes, dp.cams.join('|'));
+  // Park a trunk over Camille: it must fade (alpha < 0.5) within ~0.5 s of game time.
+  await p.evaluate(() => { const sc = window.__game.scene; sc.players[0].body.body.reset(560, 592); sc.snapCam = true; }); await settle(); await sleep(300);
+  await p.evaluate(() => { const sc = window.__game.scene, P = sc.parallax, pl = sc.players[0]; const z = sc.cam.zoom, sx = (pl.x - sc.viewLeft) * z; const zz = z * (1 + (sc.zoomM - 1) * 1.5) / sc.zoomM, want = sc.viewLeft * 2 + sx / zz; const k = Math.round(want / P.trunkPool.G); pl.body.body.reset(pl.x + (P.trunkPool.at(k) - want) / 2, 592); sc.snapCam = true; });
+  for (let i = 0; i < 20; i++) { await sleep(60); if ((await p.evaluate(() => window.__game.scene.time)) > 0) break; }
+  await keyHold('KeyS', 500, 0.5);
+  const fade = await p.evaluate(() => { const sc = window.__game.scene, pl = sc.players[0], z = sc.cam.zoom, sx = (pl.x - sc.viewLeft) * z; return sc.parallax.trunks.map((t) => ({ x: Math.round(t.trunk.x), w: Math.round(t.trunk.displayWidth), a: +t.a.toFixed(2) })).concat([{ camille: Math.round(sx) }]); });
+  const over = fade.filter((t) => t.w && Math.abs(t.x - fade[fade.length - 1].camille) < t.w / 2);
+  check(`${size} trunk over Camille fades`, over.length > 0 && over.every((t) => t.a < 0.5), JSON.stringify(fade));
+  // Long run: object count stays flat while scrolling (chunk recycling). Quality pinned so headless
+  // auto-lightening (a real tier drop, by design) does not change the count mid-test.
+  await p.evaluate(() => { window.__game.save.quality = 'high'; window.__game.applyQuality(); }); await sleep(300);
+  const n0 = await p.evaluate(() => ({ kids: window.__game.scene.children.list.length, own: window.__game.scene.parallax.count(), rec: window.__game.scene.parallax.trunkPool.recycled }));
+  for (let k = 0; k < 3; k++) {
+    await p.evaluate(() => window.__game.scene.players[0].body.body.reset(260, 640 - 48));
+    await keyHold('KeyD', 1500, 1.2);
+  }
+  const n1 = await p.evaluate(() => ({ kids: window.__game.scene.children.list.length, own: window.__game.scene.parallax.count(), rec: window.__game.scene.parallax.trunkPool.recycled }));
+  check(`${size} chunk recycling: object count flat`, n1.kids === n0.kids && n1.own === n0.own && n1.rec > n0.rec, `${JSON.stringify(n0)} -> ${JSON.stringify(n1)}`);
+  await p.evaluate(() => { window.__game.save.quality = 'auto'; window.__game.applyQuality(); window.__game.scene.players[0].body.body.reset(900, 640 - 48); });
   await settle();
 
   // Jump height (held): measure apex
@@ -211,10 +201,25 @@ async function run(size) {
   // Win level 1 by teleport after collecting all melons: checks results screen + saved ghost
   await p.evaluate(() => { const sc = window.__game.scene; for (const m of sc.melons) if (!m.taken) { m.taken = true; m.img.setVisible(false); sc.collected++; } sc.players[0].body.body.reset(sc.level.goal - 20, 560); });
   await sleep(2200);
-  const done = await p.evaluate(() => ({ shown: !document.getElementById('sDone').hidden, save: JSON.parse(localStorage.getItem('cap.save.v1') || '{}'), ghost: !!localStorage.getItem('cap.ghost.v2.1.normal') }));
+  const done = await p.evaluate(() => ({ shown: !document.getElementById('sDone').hidden, save: JSON.parse(localStorage.getItem('cap.save.v1') || '{}'), ghost: !!localStorage.getItem('cap.ghost.v3.1.normal'), old: Object.keys(localStorage).filter((k) => /^cap\.ghost\.v[12]\./.test(k)) }));
   check(`${size} level complete + saved`, done.shown && done.save.unlocked >= 2 && done.ghost, `unlocked=${done.save.unlocked} ghost=${done.ghost}`);
+  check(`${size} old ghost keys purged`, done.old.length === 0, done.old.join());
+  // Every button of the results panel fits on screen (landscape P3).
+  const fit = await p.evaluate(() => [...document.querySelectorAll('#sDone .btn')].map((b) => { const r = b.getBoundingClientRect(); return { id: b.id || b.dataset.t, bottom: Math.round(r.bottom), top: Math.round(r.top) }; }));
+  check(`${size} results buttons all on screen`, fit.every((b) => b.top >= 0 && b.bottom <= innerHeightCss), JSON.stringify(fit));
   if (shots) await p.screenshot({ path: `${shots}/done-${size}.png` });
 
+  // Level list: melon count and icon on one line; settings panel fits; fullscreen button present.
+  await p.tap('#sDone [data-to-levels]'); await sleep(500);
+  const wrap = await p.evaluate(() => [...document.querySelectorAll('.level-meta .nowrap')].map((n) => { const img = n.querySelector('img').getBoundingClientRect(), r = n.getBoundingClientRect(); return Math.abs(img.top + img.height / 2 - (r.top + r.height / 2)) < 12 && n.getClientRects().length === 1; }));
+  check(`${size} level list: melon icon stays with its count`, wrap.length === 5 && wrap.every(Boolean), JSON.stringify(wrap));
+  if (shots) await p.screenshot({ path: `${shots}/levels-${size}.png` });
+  await p.evaluate(() => window.__game.ui.show('sSettings')); await sleep(300);
+  const sf = await p.evaluate(() => { const r = document.querySelector('#sSettings .panel').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), sh: document.querySelector('#sSettings .panel').scrollHeight, ch: document.querySelector('#sSettings .panel').clientHeight }; });
+  check(`${size} settings panel fits (no hidden scroll)`, sf.top >= 0 && sf.bottom <= h && sf.sh <= sf.ch + 2, JSON.stringify(sf));
+  if (shots) await p.screenshot({ path: `${shots}/settings-${size}.png` });
+  const fsb = await p.evaluate(() => { const b = document.getElementById('bFull'); return { exists: !!b, hidden: b && b.hidden, label: b && b.getAttribute('aria-label') }; });
+  check(`${size} fullscreen button`, fsb.exists && !fsb.hidden && !!fsb.label, JSON.stringify(fsb));
   // Each level boots, fps sample
   const fps = [];
   for (let n = 1; n <= 5; n++) {

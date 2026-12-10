@@ -1,11 +1,11 @@
 // Procedural art (canvas 2D), drawn at load. Theme textures are rebuilt per level.
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
-function canvasTex(scene, key, w, h, draw) {
+function canvasTex(scene, key, w, h, draw, ctxOpts) {
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', ctxOpts);
   draw(ctx, w, h);
   scene.textures.addCanvas(key, c);
 }
@@ -57,15 +57,6 @@ export function makeStaticTextures(scene) {
     c.fillStyle = 'rgba(90,55,25,0.55)'; for (const x of [0, 64]) c.fillRect(x, 4, 3, 18);
     c.fillStyle = 'rgba(120,75,35,0.35)'; c.fillRect(10, 12, 40, 2); c.fillRect(74, 15, 36, 2);
     c.fillStyle = '#5b3a20'; for (const x of [22, 86]) { c.beginPath(); c.arc(x, 13, 2, 0, 7); c.fill(); }
-  });
-  // Top face of a deep plank: the back lane walks on it (drawn 46 px above the front edge).
-  canvasTex(scene, 'deckTop', 256, 48, (c, w, h) => {
-    // Trapezoid (narrower at the back) so it reads as a surface seen from the front, not a crate.
-    c.beginPath(); c.moveTo(10, 0); c.lineTo(w - 10, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath(); c.clip();
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#b8996f'); g.addColorStop(1, '#e6c18c');
-    c.fillStyle = g; c.fillRect(0, 0, w, h);
-    c.fillStyle = 'rgba(110,70,35,0.22)'; for (let y = 9; y < h; y += 11) c.fillRect(0, y, w, 2);
-    c.fillStyle = 'rgba(255,240,210,0.4)'; c.fillRect(0, h - 3, w, 3);
   });
   canvasTex(scene, 'sign', 120, 110, (c) => {
     c.fillStyle = '#7a4d2a'; c.fillRect(54, 40, 12, 70);
@@ -166,134 +157,208 @@ function crown(c, x, y, r, cols, rnd) {
   for (let i = 0; i < 5; i++) { const a = -2.4 + rnd() * 1.4, d = r * (0.25 + rnd() * 0.35); c.beginPath(); c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, r * (0.12 + rnd() * 0.12), 0, 7); c.fill(); }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Parallax planes, v1.2 — modelled on the reference video (asynkimo parallax demo, see GAME.md).
+// Every plane is pixel art: drawn small (1 texel = TEXEL world px), alpha snapped to 0/255 for crisp
+// silhouettes, sampled NEAREST. Each texture tiles seamlessly: periodic profiles + wrap() for shapes.
+export const TEXEL = 2;
+// TileSprite textures are copied to a power-of-two canvas in WebGL: POT sizes keep the pixels crisp.
+const PW = 512;
+export const TRUNK_W = 64; // texels: ~30% of the portrait view, like the video's trunks
+
+function pixTex(scene, key, w, h, draw, crisp = true) {
+  canvasTex(scene, key, w, h, (c) => {
+    c.imageSmoothingEnabled = false;
+    draw(c, w, h);
+    if (!crisp) return;
+    const d = c.getImageData(0, 0, w, h), a = d.data;
+    for (let i = 3; i < a.length; i += 4) a[i] = a[i] > 110 ? 255 : 0;
+    c.putImageData(d, 0, 0);
+  }, crisp ? { willReadFrequently: true } : undefined);
+  scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+}
+
+/** Periodic random profile: n control points over width w, smooth cosine interpolation, tiles exactly. */
+function profile(r, w, n, amp, jag = 0) {
+  const pts = Array.from({ length: n }, () => r());
+  return (x) => {
+    const f = ((x / w) * n) % n, i = Math.floor(f), k = f - i;
+    const a = pts[i], b = pts[(i + 1) % n];
+    const t = jag ? k : (1 - Math.cos(k * Math.PI)) / 2; // jag: straight lines = sharp peaks
+    return (a + (b - a) * t) * amp;
+  };
+}
+
+function blob(c, x, y, rr) { c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); }
+
+/** Leafy clump: dark base, mid, light top-left highlights (the video's bush/crown look). */
+function leafClump(c, x, y, rr, cols, r) {
+  c.fillStyle = cols[2]; for (let i = 0; i < 7; i++) { const a = i * 0.9; blob(c, x + Math.cos(a) * rr * 0.55, y + Math.sin(a) * rr * 0.4 + rr * 0.1, rr * 0.55); }
+  c.fillStyle = cols[0]; for (let i = 0; i < 6; i++) { const a = i * 1.05; blob(c, x + Math.cos(a) * rr * 0.45 - rr * 0.05, y + Math.sin(a) * rr * 0.32 - rr * 0.05, rr * 0.48); }
+  c.fillStyle = cols[1]; for (let i = 0; i < 6; i++) { const a = -2.5 + r() * 1.6, d = rr * (0.2 + r() * 0.4); blob(c, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7, rr * (0.12 + r() * 0.12)); }
+}
+
 export function makeThemeTextures(scene, th, seed) {
+  const hz = mixHex(th.haze, th.haze, 0);
+  // P0 sky: deep blue at the top, pale at the horizon (no sun in the video; kept only for sunset).
   canvasTex(scene, 'sky', 4, 512, (c) => {
-    const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, th.skyTop); g.addColorStop(1, th.skyBot);
+    const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, th.skyTop); g.addColorStop(0.55, th.skyMid); g.addColorStop(1, th.skyBot);
     c.fillStyle = g; c.fillRect(0, 0, 4, 512);
   });
   canvasTex(scene, 'sun', 220, 220, (c) => {
     const g = c.createRadialGradient(110, 110, 20, 110, 110, 110);
-    g.addColorStop(0, th.sun); g.addColorStop(0.3, th.sun); g.addColorStop(0.36, 'rgba(255,255,230,0.45)'); g.addColorStop(1, 'rgba(255,255,230,0)');
+    g.addColorStop(0, th.sun); g.addColorStop(0.3, th.sun); g.addColorStop(0.36, 'rgba(255,240,220,0.45)'); g.addColorStop(1, 'rgba(255,240,220,0)');
     c.fillStyle = g; c.fillRect(0, 0, 220, 220);
   });
-  const hz = mixHex(th.skyBot, '#b4cfee', 0.45);
-  const fog = th.fog;
   let r = rng(seed * 7 + 1);
-  canvasTex(scene, 'clouds', 1024, 260, (c, w) => {
-    for (let i = 0; i < 7; i++) {
-      const x = r() * w, y = 40 + r() * 150, s = 0.6 + r() * 0.8;
+  // P1 small high clouds (flat bottoms, light-blue underside).
+  pixTex(scene, 'skyClouds', PW, 128, (c, w) => {
+    for (let i = 0; i < 6; i++) {
+      const x = r() * w, y = 30 + r() * 80, s = 0.6 + r() * 0.8;
       wrap(w, x, (xx) => {
-        c.fillStyle = 'rgba(255,255,255,0.9)';
-        for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(xx + (k - 2) * 26 * s, y - Math.sin(k / 4 * Math.PI) * 18 * s, (22 + Math.sin(k / 4 * Math.PI) * 14) * s, 0, 7); c.fill(); }
-        c.fillStyle = 'rgba(210,225,240,0.5)'; c.fillRect(xx - 60 * s, y + 8 * s, 120 * s, 6 * s);
+        c.fillStyle = th.cloudShade; c.fillRect(xx - 26 * s, y, 52 * s, 4);
+        c.fillStyle = th.cloud;
+        for (let k = 0; k < 4; k++) blob(c, xx + (k - 1.5) * 11 * s, y - Math.sin((k + 0.5) / 4 * Math.PI) * 7 * s, (7 + Math.sin((k + 0.5) / 4 * Math.PI) * 5) * s);
+        c.fillRect(xx - 24 * s, y - 4, 48 * s, 4);
       });
     }
   });
+  // P2 far snowy mountains: big, pale blue, heaviest haze.
   r = rng(seed * 11 + 3);
-  const hills = (key, h, base, amp, col, waves, amt) => canvasTex(scene, key, 1024, h, (c, w) => {
-    const ph = waves.map(() => r() * Math.PI * 2);
-    c.fillStyle = col; c.beginPath(); c.moveTo(0, h);
-    for (let x = 0; x <= w; x += 8) {
-      let y = base;
-      waves.forEach((k, i) => { y -= Math.sin((x / w) * Math.PI * 2 * k + ph[i]) * amp / (i + 1); });
-      c.lineTo(x, y);
+  const mt = profile(r, PW, 14, 1, true), mj = profile(r, PW, 64, 1, true);
+  pixTex(scene, 'mtnFar', PW, 256, (c, w, h) => {
+    const top = (x) => 22 + (1 - mt(x)) * 70 + mj(x) * 12;
+    c.fillStyle = th.mtn;
+    c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x++) c.lineTo(x, top(x)); c.lineTo(w, h); c.fill();
+    // shaded right faces + snow above the snow line (shaded snow on the right faces)
+    const snowLine = 62;
+    for (let x = 0; x < w; x++) {
+      const t = Math.round(top(x)), right = mt((x + 3) % w) < mt((x + w - 3) % w);
+      if (right) { c.fillStyle = th.mtnShade; c.fillRect(x, t, 1, h - t); }
+      if (t < snowLine) { c.fillStyle = right ? th.cloudShade : th.snow; c.fillRect(x, t, 1, Math.max(3, snowLine - t - Math.round(4 + 4 * Math.sin((x / w) * Math.PI * 2 * 11)))); }
     }
-    c.lineTo(w, h); c.closePath(); c.fill();
-    haze(c, w, h, hz, amt);
+    haze(c, w, h, mixHex(th.haze, '#ffffff', 0.1), 0.42 + th.fog);
   });
-  hills('hillsFar', 300, 150, 70, th.hillFar, [1, 2, 5], 0.34 + fog);
-  hills('hillsNear', 260, 120, 50, th.hillNear, [2, 3, 7], 0.18 + fog * 0.8);
+  // P3 cloud bank rolling between the mountains and the peaks.
   r = rng(seed * 13 + 5);
-  canvasTex(scene, 'trees', 1024, 360, (c, w, h) => {
-    c.fillStyle = shade(th.hillNear, -0.1); c.fillRect(0, h - 70, w, 70);
-    for (let i = 0; i < 16; i++) {
-      const x = (i + r() * 0.6) * (w / 16), s = 0.7 + r() * 0.6, y = h - 60;
-      wrap(w, x, (xx) => {
-        c.fillStyle = '#5b4030'; c.fillRect(xx - 6 * s, y - 80 * s, 12 * s, 80 * s + 20);
-        if (r() < 0.25 && th.name !== 'autumn') {
-          c.fillStyle = shade(th.tree[2], -0.1); c.beginPath(); c.moveTo(xx, y - 230 * s); c.lineTo(xx + 60 * s, y - 40 * s); c.lineTo(xx - 60 * s, y - 40 * s); c.closePath(); c.fill();
-        } else crown(c, xx, y - 140 * s, 90 * s, [th.tree[(i % 3)], shade(th.tree[(i % 3)], 0.25), shade(th.tree[(i % 3)], -0.25)], r);
-      });
-    }
-    haze(c, w, h, hz, 0.08 + fog * 0.5);
+  pixTex(scene, 'cloudBank', PW, 64, (c, w, h) => {
+    c.fillStyle = th.cloudShade; c.fillRect(0, h - 18, w, 18);
+    for (let i = 0; i < 40; i++) { const x = (i / 40) * w + r() * 6, rr = 9 + r() * 12; wrap(w, x, (xx) => { c.fillStyle = th.cloudShade; blob(c, xx, h - 16, rr + 2); c.fillStyle = th.cloud; blob(c, xx - 2, h - 20, rr); }); }
+    haze(c, w, h, hz, 0.12 + th.fog * 0.5);
   });
+  // P4 rocky peaks (brown-grey, a few per tile, lit left faces), medium haze.
   r = rng(seed * 17 + 7);
-  canvasTex(scene, 'bushes', 1024, 150, (c, w, h) => {
-    for (let i = 0; i < 22; i++) {
-      const x = r() * w, s = 0.6 + r() * 0.7;
+  pixTex(scene, 'peaks', PW, 256, (c, w, h) => {
+    for (let i = 0; i < 4; i++) {
+      const x = (i + 0.2 + r() * 0.5) * (w / 4), pw = 34 + r() * 30, ph = 50 + r() * 55;
       wrap(w, x, (xx) => {
-        c.fillStyle = shade(th.bush, -0.2);
-        for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(xx + (k - 1.5) * 30 * s, h - 20 - Math.sin((k + 0.5) / 4 * Math.PI) * 30 * s, 34 * s, 0, 7); c.fill(); }
-        c.fillStyle = th.bush;
-        for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(xx + (k - 1) * 28 * s, h - 30 - Math.sin((k + 0.5) / 3 * Math.PI) * 30 * s, 24 * s, 0, 7); c.fill(); }
-        if (r() < 0.5) { c.fillStyle = ['#ffd25e', '#ff8fb1', '#ffffff'][(r() * 3) | 0]; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(xx + (r() - 0.5) * 80 * s, h - 30 - r() * 40 * s, 3.5, 0, 7); c.fill(); } }
+        c.fillStyle = th.rock; c.beginPath(); c.moveTo(xx - pw, h); c.lineTo(xx - pw * 0.25, h - ph * 0.82); c.lineTo(xx, h - ph); c.lineTo(xx + pw * 0.35, h - ph * 0.7); c.lineTo(xx + pw, h); c.fill();
+        c.fillStyle = th.rockLight; c.beginPath(); c.moveTo(xx - pw * 0.7, h); c.lineTo(xx - pw * 0.25, h - ph * 0.82); c.lineTo(xx, h - ph); c.lineTo(xx - pw * 0.1, h - ph * 0.5); c.lineTo(xx - pw * 0.3, h); c.fill();
+        c.fillStyle = th.rockDark; for (let k = 0; k < 5; k++) c.fillRect(xx + r() * pw * 0.6, h - ph * (0.2 + r() * 0.5), 2 + r() * 4, 1);
       });
     }
-    c.fillStyle = th.bush; c.fillRect(0, h - 22, w, 22);
-    haze(c, w, h, hz, fog * 0.2);
+    haze(c, w, h, hz, 0.24 + th.fog * 0.6);
   });
-  // Back path: a pale gravel strip behind the front grass edge (top = back lane feet).
-  r = rng(seed * 29 + 13);
-  canvasTex(scene, 'backPath', 256, 64, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, shade(th.grass, -0.18)); g.addColorStop(0.16, shade(th.grass, 0.1)); g.addColorStop(0.3, '#e8d8b4'); g.addColorStop(1, '#cdb88f');
-    c.fillStyle = g; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(${r() < 0.5 ? '120,95,60' : '255,250,235'},${0.12 + r() * 0.18})`; c.beginPath(); c.ellipse(r() * w, 16 + r() * (h - 18), 1.5 + r() * 3, 1 + r() * 1.5, 0, 0, 7); c.fill(); }
-    c.fillStyle = shade(th.grass, -0.05); for (let x = 0; x < w; x += 5) { const bh = 3 + r() * 7; c.beginPath(); c.moveTo(x, 9); c.lineTo(x + 2.5, 9 - bh); c.lineTo(x + 5, 9); c.fill(); }
-    c.fillStyle = 'rgba(80,60,35,0.18)'; c.fillRect(0, h - 10, w, 10);
-  });
-  // Foreground (scroll ~1.3): low bushes, a fence and flowers, darker and crisper (close = more contrast).
-  // Short on purpose: it sits under the front path line, so it never covers anyone standing on it.
-  r = rng(seed * 31 + 17);
-  canvasTex(scene, 'fgPlants', 1024, 120, (c, w, h) => {
-    const dark = shade(th.bush, -0.45), mid = shade(th.bush, -0.25);
-    for (let x = 30; x < w; x += 128) { // fence posts + two rails
-      c.fillStyle = '#6b4a2e'; c.fillRect(x, 26, 12, h - 26);
-      c.fillStyle = '#8a6240'; c.fillRect(x + 2, 26, 4, h - 26);
-      c.fillStyle = '#6b4a2e'; c.beginPath(); c.moveTo(x - 1, 28); c.lineTo(x + 6, 18); c.lineTo(x + 13, 28); c.fill();
-    }
-    c.fillStyle = '#7a5636'; c.fillRect(0, 40, w, 8); c.fillRect(0, 72, w, 8);
-    c.fillStyle = 'rgba(255,230,190,0.25)'; c.fillRect(0, 40, w, 2); c.fillRect(0, 72, w, 2);
-    for (let i = 0; i < 16; i++) {
-      const x = r() * w, s = 0.6 + r() * 0.6;
-      wrap(w, x, (xx) => {
-        c.fillStyle = dark;
-        for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(xx + (k - 1.5) * 26 * s, h - 10 - Math.sin((k + 0.5) / 4 * Math.PI) * 34 * s, 30 * s, 0, 7); c.fill(); }
-        c.fillStyle = mid;
-        for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(xx + (k - 1) * 24 * s, h - 18 - Math.sin((k + 0.5) / 3 * Math.PI) * 30 * s, 20 * s, 0, 7); c.fill(); }
-      });
-    }
-    for (let i = 0; i < 26; i++) { // flowers on stems
-      const x = r() * w, y = 34 + r() * 50, col = ['#ff6f91', '#ffd25e', '#ffffff', '#b98cff'][(r() * 4) | 0];
-      wrap(w, x, (xx) => {
-        c.strokeStyle = dark; c.lineWidth = 2; c.beginPath(); c.moveTo(xx, h); c.lineTo(xx + (r() - 0.5) * 8, y); c.stroke();
-        c.fillStyle = col; for (let k = 0; k < 5; k++) { const a = k * 1.2566; c.beginPath(); c.arc(xx + Math.cos(a) * 4, y + Math.sin(a) * 4, 3.4, 0, 7); c.fill(); }
-        c.fillStyle = '#ffb547'; c.beginPath(); c.arc(xx, y, 2.4, 0, 7); c.fill();
-      });
-    }
-    c.fillStyle = dark; c.fillRect(0, h - 14, w, 14);
-    // Fade the top so tips are see-through.
-    c.globalCompositeOperation = 'destination-in';
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0.45)'); g.addColorStop(0.45, 'rgba(0,0,0,0.85)'); g.addColorStop(1, 'rgba(0,0,0,0.95)');
-    c.fillStyle = g; c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = 'source-over';
-  });
+  // P5 rolling hills with lone round trees, light haze.
   r = rng(seed * 19 + 9);
-  canvasTex(scene, 'groundTile', 256, 720, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, th.soil); g.addColorStop(1, shade(th.soil, -0.35));
-    c.fillStyle = g; c.fillRect(0, 20, w, h);
-    for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(0,0,0,${0.08 + r() * 0.1})`; c.beginPath(); c.ellipse(r() * w, 50 + r() * (h - 60), 4 + r() * 8, 3 + r() * 4, 0, 0, 7); c.fill(); }
-    for (let i = 0; i < 18; i++) { c.fillStyle = `rgba(255,255,255,${0.06 + r() * 0.08})`; c.beginPath(); c.ellipse(r() * w, 50 + r() * (h - 60), 3 + r() * 5, 2 + r() * 3, 0, 0, 7); c.fill(); }
-    c.fillStyle = shade(th.grass, -0.3); c.fillRect(0, 14, w, 16);
-    c.fillStyle = th.grass; c.fillRect(0, 0, w, 24);
-    for (let x = 0; x < w; x += 6) { const bh = 6 + r() * 10; c.beginPath(); c.moveTo(x, 6); c.lineTo(x + 3, 6 - bh); c.lineTo(x + 6, 6); c.fill(); }
-    c.fillStyle = shade(th.grass, 0.25); c.fillRect(0, 4, w, 4);
-    c.fillStyle = shade(th.grass, -0.3); for (let x = 0; x < w; x += 9) { c.beginPath(); c.arc(x + 4, 26, 6, 0, Math.PI); c.fill(); }
+  const hb = profile(r, PW, 6, 1), hf = profile(r, PW, 8, 1);
+  pixTex(scene, 'hills', PW, 256, (c, w, h) => {
+    c.fillStyle = th.hillFar; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x++) c.lineTo(x, 14 + hb(x) * 34); c.lineTo(w, h); c.fill();
+    c.fillStyle = th.hillNear; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x++) c.lineTo(x, 42 + hf(x) * 30); c.lineTo(w, h); c.fill();
+    c.fillStyle = shade(th.hillNear, 0.12); for (let x = 0; x < w; x++) c.fillRect(x, 42 + hf(x) * 30, 1, 2);
+    for (let i = 0; i < 5; i++) {
+      const x = (i + r()) * (w / 5), y = 14 + hb(x) * 34 + 6, rr = 9 + r() * 5;
+      wrap(w, x, (xx) => { c.fillStyle = '#4a3326'; c.fillRect(xx - 1, y - 2, 3, 8); leafClump(c, xx, y - rr * 0.9, rr, th.tree, r); });
+    }
+    haze(c, w, h, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.16 + th.fog * 0.4);
   });
+  // P6 far pine forest band (behind the hills): small dark pines, teal haze.
+  r = rng(seed * 47 + 31);
+  const pp = profile(r, PW, 9, 1);
+  pixTex(scene, 'pines', PW, 128, (c, w, H) => {
+    const h = 70; // pines drawn in the top 70 texels, solid forest below (no gap down to the hills)
+    c.fillStyle = th.pine; c.fillRect(0, h - 22, w, H - h + 22);
+    for (let x = 0; x < w; x += 5) {
+      const base = h - 18 - pp(x) * 14, ph = 14 + ((r() * 12) | 0);
+      c.fillStyle = (x / 5) % 3 ? th.pine : shade(th.pine, 0.18);
+      for (let k = 0; k < ph; k++) { const hw = Math.max(0, Math.round((k / ph) * 4)); c.fillRect(x - hw + 2, base - ph + k, hw * 2 + 1, 1); }
+      c.fillRect(x + 1, base, 2, h - base);
+    }
+    haze(c, w, H, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.32 + th.fog * 0.5);
+  });
+  // P8 big close trees: round layered crowns on visible trunks (the video's big near tree line).
   r = rng(seed * 23 + 11);
+  pixTex(scene, 'trees', PW, 256, (c, w, h) => {
+    for (let i = 0; i < 8; i++) {
+      const x = (i / 8) * w + r() * 30, y = 70 + r() * 36, rr = 30 + r() * 14;
+      wrap(w, x, (xx) => {
+        c.fillStyle = '#4a2e1c'; c.fillRect(xx - 4, y, 8, h - y);
+        c.fillRect(xx - 3 - 12, y + 30, 14, 3); c.fillRect(xx + 3, y + 24, 14, 3);
+        leafClump(c, xx - rr * 0.5, y + rr * 0.35, rr * 0.7, th.tree, r);
+        leafClump(c, xx + rr * 0.55, y + rr * 0.3, rr * 0.68, th.tree, r);
+        leafClump(c, xx, y - rr * 0.2, rr * 0.85, th.tree, r);
+      });
+    }
+    haze(c, w, h, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.05 + th.fog * 0.15);
+  });
+  // P7 big bright bushes with flowers, right behind the play line (no haze, full contrast).
+  r = rng(seed * 29 + 13);
+  pixTex(scene, 'bushes', PW, 128, (c, w, h) => {
+    for (let i = 0; i < 19; i++) {
+      const x = (i / 19) * w + r() * 12, rr = 13 + r() * 9;
+      wrap(w, x, (xx) => leafClump(c, xx, h - rr * 0.75, rr, [th.bush, th.bushLight, th.bushDark], r));
+    }
+    c.fillStyle = th.bushDark; c.fillRect(0, h - 8, w, 8);
+    for (let i = 0; i < 18; i++) { const x = r() * w, y = h - 6 - r() * 18; wrap(w, x, (xx) => { c.fillStyle = ['#ff5a5a', '#ffd84a', '#5aa8ff', '#ffffff'][(r() * 4) | 0]; c.fillRect(xx, y, 2, 2); }); }
+  });
+  // World ground (play plane): bright grass with blades, dark rim, brown dirt with stones and roots.
+  r = rng(seed * 31 + 17);
+  pixTex(scene, 'groundTile', 128, 512, (c, w, h) => {
+    c.fillStyle = th.soil; c.fillRect(0, 10, w, h);
+    c.fillStyle = shade(th.soil, -0.3); for (let y = 60; y < h; y += 40) c.fillRect(0, y + ((y / 40) % 2) * 6, w, 18);
+    for (let i = 0; i < 34; i++) { const x = r() * w, y = 18 + r() * (h - 24); wrap(w, x, (xx) => { c.fillStyle = r() < 0.5 ? shade(th.soil, 0.18) : shade(th.soil, -0.4); c.fillRect(xx, y, 2 + ((r() * 3) | 0), 2); }); }
+    for (let i = 0; i < 5; i++) { // roots
+      let x = r() * w, y = 14; c.fillStyle = shade(th.soil, -0.45);
+      for (let k = 0; k < 16; k++) { c.fillRect(((x % w) + w) % w, y, 1, 2); x += r() * 2 - 1; y += 1.5; }
+    }
+    c.fillStyle = th.grassDark; c.fillRect(0, 6, w, 7);
+    c.fillStyle = th.grass; c.fillRect(0, 0, w, 9);
+    for (let x = 0; x < w; x += 2) { const bh = 1 + ((r() * 5) | 0); c.fillRect(x, -bh + 1, 1, bh + 1); }
+    c.fillStyle = th.grassLight; for (let x = 0; x < w; x += 3) c.fillRect(x, 1 + ((x * 7) % 3), 1, 1);
+    c.fillStyle = th.grassDark; for (let x = 0; x < w; x += 4) c.fillRect(x, 12, 2, 1 + ((x * 3) % 3));
+  });
+  // Foreground grass + flowers in front of the play line (short: under the feet line).
+  r = rng(seed * 37 + 19);
+  pixTex(scene, 'fgGrass', PW, 32, (c, w, h) => {
+    c.fillStyle = th.grassDark; c.fillRect(0, 12, w, h);
+    for (let x = 0; x < w; x++) { const bh = 3 + ((r() * 9) | 0); c.fillStyle = x % 3 ? th.grass : th.grassDark; c.fillRect(x, 12 - bh, 1, bh); }
+    for (let i = 0; i < 16; i++) { const x = r() * w, y = 2 + r() * 8; wrap(w, x, (xx) => { c.fillStyle = ['#ff5a5a', '#ffd84a', '#5aa8ff', '#ffffff'][(r() * 4) | 0]; c.fillRect(xx - 1, y - 1, 3, 3); c.fillStyle = '#ffe9a0'; c.fillRect(xx, y, 1, 1); }); }
+  });
+  // Foreground chunks (recycled): giant trunk with bark, knots and moss; leafy vine clumps.
+  r = rng(seed * 41 + 23);
+  pixTex(scene, 'trunk', TRUNK_W, 256, (c, w, h) => {
+    c.fillStyle = th.trunk; c.fillRect(2, 0, w - 4, h);
+    c.fillStyle = th.trunkDark; c.fillRect(2, 0, 7, h); c.fillRect(w - 12, 0, 10, h);
+    for (let x = 12; x < w - 12; x += 5 + ((r() * 4) | 0)) { c.fillStyle = r() < 0.5 ? th.trunkLight : th.trunkDark; c.fillRect(x, 0, 1 + ((r() * 2) | 0), h); }
+    for (let i = 0; i < 90; i++) { c.fillStyle = r() < 0.6 ? th.trunkDark : th.trunkLight; c.fillRect(8 + r() * (w - 18), r() * h, 1, 6 + r() * 20); }
+    for (let i = 0; i < 2; i++) { const y = 60 + r() * (h - 120), x = 18 + r() * (w - 36); c.fillStyle = th.trunkDark; c.fillRect(x - 5, y - 7, 11, 14); c.fillStyle = '#1c0f08'; c.fillRect(x - 2, y - 4, 5, 8); }
+    for (let i = 0; i < 5; i++) { c.fillStyle = th.moss; c.fillRect(2 + r() * 8, 20 + r() * (h - 40), 4, 8 + r() * 10); }
+  });
+  pixTex(scene, 'vines', 160, 120, (c, w, h) => {
+    const cols = [th.canopy, shade(th.canopy, 0.3), shade(th.canopy, -0.4)];
+    for (let i = 0; i < 14; i++) {
+      const x = 6 + (i / 13) * (w - 12) + (r() - 0.5) * 6, len = 34 + r() * 80;
+      for (let k = 0; k < len; k += 3) {
+        const vx = Math.round(x + Math.sin(k * 0.12 + i) * 2);
+        c.fillStyle = cols[2]; c.fillRect(vx, 16 + k, 2, 3);
+        c.fillStyle = k % 6 ? cols[0] : cols[1]; c.fillRect(vx - 3, 16 + k, 3, 2); c.fillRect(vx + 2, 17 + k, 3, 2);
+      }
+    }
+    for (let i = 0; i < 9; i++) leafClump(c, (i / 8) * w, 8 + r() * 12, 13 + r() * 6, cols, r);
+  });
+  r = rng(seed * 43 + 29);
   canvasTex(scene, 'bigTree', 300, 420, (c, w, h) => {
     c.fillStyle = '#5b4030'; c.beginPath(); c.moveTo(130, h); c.lineTo(138, 200); c.lineTo(162, 200); c.lineTo(172, h); c.closePath(); c.fill();
-    c.fillStyle = '#4a3326'; c.fillRect(150, 200, 8, h - 200);
-    crown(c, 150, 150, 135, [th.tree[0], shade(th.tree[0], 0.25), shade(th.tree[0], -0.28)], r);
+    crown(c, 150, 150, 135, [th.tree[0], th.tree[1], th.tree[2]], r);
   });
 }

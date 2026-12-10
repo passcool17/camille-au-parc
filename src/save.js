@@ -1,7 +1,16 @@
 // localStorage persistence. Pure helpers (sanitize/merge) are testable in node.
 import { DIFFS } from './config.js';
 export const SAVE_KEY = 'cap.save.v1';
-export const GHOST_PREFIX = 'cap.ghost.v2.';
+export const GHOST_PREFIX = 'cap.ghost.v3.';
+// Old ghost formats (v1.0 v1 keys, v1.1 v2 keys) are dropped at boot.
+export const OLD_GHOST = /^cap\.ghost\.v[12]\./;
+export function purgeOldGhosts(storage = globalThis.localStorage) {
+  try {
+    const keys = []; for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (OLD_GHOST.test(k)) keys.push(k); }
+    for (const k of keys) storage.removeItem(k);
+    return keys.length;
+  } catch { return 0; }
+}
 export const LEVEL_COUNT = 5;
 
 export function defaultSave() {

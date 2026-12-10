@@ -1,13 +1,14 @@
 // Boot: save, language, Phaser game at device resolution, controls, audio, UI.
 import { VERSION, PHYS, POWERS } from './config.js';
 import { setLang } from './i18n.js';
-import { loadSave, writeSave } from './save.js';
+import { loadSave, writeSave, purgeOldGhosts } from './save.js';
 import { createControls } from './input.js';
 import { createAudio } from './audio.js';
 import { createUI } from './ui.js';
 import { GameScene } from './game.js';
 import { controlBand } from './view.js';
 
+purgeOldGhosts();
 const save = loadSave();
 setLang(save.lang);
 const coarse = matchMedia('(pointer: coarse)').matches;
@@ -20,12 +21,14 @@ const app = {
   powerCss: Object.fromEntries(Object.entries(POWERS).map(([k, v]) => [k, v.css])),
   dpr: 1,
   light: false,
+  tier: 0,
 };
 
 function tier() { return save.quality === 'light' ? 2 : save.quality === 'high' ? 0 : save.autoTier; }
 function computeDpr() { return Math.min(window.devicePixelRatio || 1, [2, 1.5, 1][tier()]); }
 app.dpr = computeDpr();
-app.light = tier() >= 2;
+app.tier = tier();
+app.light = app.tier >= 2;
 
 const size = () => ({ w: Math.max(1, Math.round(window.innerWidth)), h: Math.max(1, Math.round(window.innerHeight)) });
 const s0 = size();
@@ -62,15 +65,16 @@ window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 
 app.applyQuality = () => {
-  const wasLight = app.light;
-  app.light = tier() >= 2;
+  const was = app.tier;
+  app.tier = tier();
+  app.light = app.tier >= 2;
   resize();
-  if (app.scene && app.light !== wasLight && app.scene.level) {
+  if (app.scene && app.tier !== was && app.scene.level) {
     const s = app.scene;
-    s.buildParallax(app.light);
+    s.buildParallax();
     s.fx.light = app.light;
     s.fx.ambientLeaves([0x8fd07a, 0x6cc05a], !app.light);
-    if (s.fx.leaves) s.worldObj(s.fx.leaves);
+    s.syncCams();
   }
 };
 app.lighten = (fps) => {
@@ -87,7 +91,6 @@ window.addEventListener('pointerdown', gesture, { once: false, passive: true });
 app.controls = createControls({
   padEl: document.getElementById('joyL'),
   jumpEl: document.getElementById('bJump'),
-  laneEl: document.getElementById('bLane'),
   onGesture: gesture,
   isPlaying: () => app.ui && !app.ui.screen,
 });

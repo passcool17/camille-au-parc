@@ -65,7 +65,6 @@ export function createAudio({ muted }) {
     boing: () => { tone('sine', 160, 560, 0.28, 0.2); },
     grab: () => noise(0.05, 0.14, 2500, 2),
     whoosh: () => noise(0.28, 0.12, 900, 0.5),
-    lane: () => noise(0.12, 0.09, 1800, 1.2),
     win: () => { notes([523, 659, 784, 1047, 784, 1047, 1319], 'triangle', 0.11, 0.16); },
     over: () => notes([523, 440, 392, 262], 'triangle', 0.16, 0.14),
     ui: () => tone('sine', 700, 900, 0.05, 0.08),

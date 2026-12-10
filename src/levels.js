@@ -2,13 +2,19 @@
 // ground: [x, w, y=640]  plats (one-way wood): [x, y, w]  movers: [x, y, w, ampX, ampY, speed, phase]
 // melons: [x, y, via?]  via = 'ramp' | 'seesaw' | 'spring' | 'swing' (reached with that prop; checked in tests)
 // enemies: [type, x, minX, maxX, y?]  powers: [kind, x, y]  pets: [kind, x]  signs: [x, tipKey]
-// Everything above is in the front lane. back: {melons, enemies} live in the back lane (lane 1).
+// Palettes for the parallax planes (v1.2). Theme 0 copies the reference video's palette (GAME.md).
+const BASE = {
+  sun: '#fff3b0', sunOn: false, cloud: '#f4f9ff', cloudShade: '#bcd8f2', snow: '#eef6ff',
+  rock: '#7d746f', rockLight: '#a39a92', rockDark: '#544c49', soil: '#7a4a26',
+  grass: '#4cc316', grassLight: '#8be04a', grassDark: '#2c8a1c',
+  trunk: '#6a3a22', trunkDark: '#3a1d10', trunkLight: '#8a5232', moss: '#3f7a2a', canopy: '#1d5228',
+};
 export const THEMES = [
-  { name: 'morning', skyTop: '#8fd3f4', skyBot: '#e6f7ff', sun: '#fff3b0', hillFar: '#a8d8b9', hillNear: '#7cc49a', tree: ['#4e9f5d', '#5fb36c', '#3f8a50'], bush: '#4b9a57', grass: '#6cc05a', soil: '#8a5a3b', fog: 0.18 },
-  { name: 'noon', skyTop: '#5fb6ea', skyBot: '#c9ecff', sun: '#fffbe0', hillFar: '#9fd0a8', hillNear: '#6dbb7f', tree: ['#3f9452', '#58ad60', '#2f7d43'], bush: '#3f8f4c', grass: '#62b852', soil: '#835437', fog: 0.12 },
-  { name: 'afternoon', skyTop: '#6aa9e8', skyBot: '#ffe9c4', sun: '#ffe08a', hillFar: '#b5cf9e', hillNear: '#85b56f', tree: ['#5b9a47', '#7aae4c', '#477f3a'], bush: '#5a8f40', grass: '#7cbc4f', soil: '#875838', fog: 0.16 },
-  { name: 'autumn', skyTop: '#79a8d8', skyBot: '#ffd9a8', sun: '#ffd27a', hillFar: '#d9b48a', hillNear: '#c98f5a', tree: ['#d9532c', '#f08a24', '#e8b93a'], bush: '#b8642f', grass: '#a8b350', soil: '#7c4f33', fog: 0.2 },
-  { name: 'sunset', skyTop: '#4f6fb3', skyBot: '#ffb38a', sun: '#ffd7a0', hillFar: '#c98fa0', hillNear: '#8f7a8c', tree: ['#3f6b4f', '#527d55', '#2f5642'], bush: '#3b5f45', grass: '#7aa35a', soil: '#6e4a36', fog: 0.24 },
+  { ...BASE, name: 'morning', pine: '#4e8f7e', hazeTeal: '#7fbfba', skyTop: '#1d6fd8', skyMid: '#4f9eea', skyBot: '#a8d6f6', mtn: '#86afdc', mtnShade: '#6f97c8', haze: '#b4d6f4', hillFar: '#6fc27c', hillNear: '#4fae60', tree: ['#3e9a3a', '#7cc83e', '#1f6a2c'], bush: '#3da12a', bushLight: '#8ad23a', bushDark: '#1c6a29', fog: 0.14 },
+  { ...BASE, name: 'noon', pine: '#559684', hazeTeal: '#8cc8c2', skyTop: '#2a80e6', skyMid: '#62b0f0', skyBot: '#bfe4fb', mtn: '#93bbe4', mtnShade: '#789fcf', haze: '#c3e1f8', hillFar: '#79c880', hillNear: '#55b563', tree: ['#46a23e', '#88d046', '#24702f'], bush: '#45a92e', bushLight: '#97da42', bushDark: '#20702c', fog: 0.1 },
+  { ...BASE, name: 'afternoon', pine: '#6f8f6e', hazeTeal: '#b9c9b0', skyTop: '#3a7fd6', skyMid: '#7db4e8', skyBot: '#ffe0b4', mtn: '#a7b4d4', mtnShade: '#8a98bf', haze: '#f1d9c0', cloud: '#fff6ea', cloudShade: '#e9cdb4', hillFar: '#97c47a', hillNear: '#72b25a', tree: ['#5f9e3e', '#9cc84c', '#3d7a2e'], bush: '#5aa236', bushLight: '#a8d448', bushDark: '#346e26', fog: 0.14 },
+  { ...BASE, name: 'autumn', pine: '#7a7a5a', hazeTeal: '#c9c0a8', skyTop: '#4d86cc', skyMid: '#86b2df', skyBot: '#ffd7a6', mtn: '#a9b2cf', mtnShade: '#8d95b6', haze: '#ecd4bc', cloud: '#fff4e6', cloudShade: '#e6c9ae', hillFar: '#c9b470', hillNear: '#b49450', tree: ['#d9632c', '#f2a43a', '#9a3a1c'], bush: '#c4682c', bushLight: '#f0a63e', bushDark: '#7e3c1a', grass: '#9cb83a', grassLight: '#cce05a', grassDark: '#6a7f22', canopy: '#8a3a1c', fog: 0.16 },
+  { ...BASE, name: 'sunset', pine: '#4f5e6a', hazeTeal: '#a08a9e', sunOn: true, sun: '#ffd7a0', skyTop: '#3a4a99', skyMid: '#8a6fb0', skyBot: '#ffa77a', mtn: '#9a86b0', mtnShade: '#7a6a96', haze: '#e7a7a4', cloud: '#ffd9c8', cloudShade: '#d99aa0', snow: '#ffe6e0', rock: '#6e5a66', rockLight: '#8f7680', rockDark: '#4a3a46', hillFar: '#7e9a7a', hillNear: '#5e8a64', tree: ['#3f6f4f', '#5f9058', '#244a36'], bush: '#3f7a46', bushLight: '#6fa45a', bushDark: '#24502f', grass: '#6aa84a', grassLight: '#9ccc6a', grassDark: '#3e7030', canopy: '#1f3f2c', fog: 0.2 },
 ];
 
 export const LEVELS = [
@@ -24,8 +30,7 @@ export const LEVELS = [
     swings: [], ramps: [], seesaws: [], springs: [],
     checkpoints: [1900], life: null,
     pets: [['cat-orange', 300], ['dog', 3480]],
-    signs: [[180, 'tipStomp'], [1000, 'tipLane'], [1360, 'tipDrop']],
-    back: { melons: [[2100, 590], [3440, 590]], enemies: [] },
+    signs: [[180, 'tipStomp'], [1360, 'tipDrop']],
   },
   {
     id: 2, key: 'l2', theme: 1, width: 4600, spawn: 120, goal: 4450, par: [130, 88],
@@ -40,7 +45,6 @@ export const LEVELS = [
     checkpoints: [1700, 3400], life: null,
     pets: [['cat-tux', 650], ['cat-orange', 3200]],
     signs: [[300, 'tipCats'], [1180, 'tipSwing']],
-    back: { melons: [[1000, 590], [3600, 590]], enemies: [['hedgehog', 2300, 2200, 2650]] },
   },
   {
     id: 3, key: 'l3', theme: 2, width: 5000, spawn: 120, goal: 4820, par: [140, 95],
@@ -55,7 +59,6 @@ export const LEVELS = [
     checkpoints: [1700, 3300], life: [2965, 250],
     pets: [['dog', 4880]],
     signs: [[950, 'tipRamp'], [2040, 'tipSeesaw']],
-    back: { melons: [[1780, 590], [4350, 590]], enemies: [['goose', 1850, 1700, 2000], ['hedgehog', 3500, 3350, 3650]] },
   },
   {
     id: 4, key: 'l4', theme: 3, width: 5400, spawn: 120, goal: 5250, par: [150, 105],
@@ -70,7 +73,6 @@ export const LEVELS = [
     checkpoints: [1450, 3150], life: [4975, 170],
     pets: [['cat-tux', 5150]],
     signs: [[1000, 'tipSpring']],
-    back: { melons: [[2500, 590], [4300, 590]], enemies: [['hedgehog', 4600, 4450, 4800]] },
   },
   {
     id: 5, key: 'l5', theme: 4, width: 6000, spawn: 120, goal: 5820, par: [175, 125],
@@ -85,7 +87,6 @@ export const LEVELS = [
     checkpoints: [1650, 3350, 4450], life: [3125, 210],
     pets: [['cat-tux', 160], ['cat-orange', 4720], ['dog', 5900]],
     signs: [[1200, 'tipGoal']],
-    back: { melons: [[600, 590], [1850, 590], [5600, 590]], enemies: [['hedgehog', 5450, 5350, 5600]] },
   },
 ];
 
