@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1d2b22">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Camille au parc</title>
+  <meta name="description" content="Camille cueille les melons d’eau au parc : rebondis sur les oies, évite les hérissons, balançoire, rampe, bascule et course contre ton fantôme. Un jeu PC17.">
+  <meta property="og:title" content="Camille au parc">
+  <meta property="og:description" content="Platformer au parc : 5 niveaux, solo ou duo, musique Eyes of the Lynx.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/img/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/img/icon-192.png">
+  <link rel="preload" href="fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="vendor/touch-controls/touch-controls.css">
+  <link rel="stylesheet" href="src/app.css">
+</head>
+<body>
+  <div id="app">
+    <div id="game" aria-label="Camille au parc"></div>
+
+    <div id="hud" hidden>
+      <div class="hud-row">
+        <div class="chip" id="hMelons"><img src="assets/img/slice-ui.webp" alt="" width="28" height="21"><b id="hMelonTxt">0/0</b></div>
+        <div class="chip hearts" id="hLives" aria-live="polite"></div>
+        <div class="chip time" id="hTime">0:00,0</div>
+        <span class="spacer"></span>
+        <button class="icon-btn" id="bMute" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="on" d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/><path class="off" d="M4 9v6h4l5 4V5L8 9H4zm12 .4 1.4-1.4L19.5 10l2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2.1 2.1L16 13.6l2.1-2.1z"/></svg></button>
+        <button class="icon-btn" id="bPause" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+      </div>
+      <div class="powers" id="hPowers"></div>
+    </div>
+
+    <div id="touch" hidden>
+      <div id="joyL" class="touch-pad" role="img"><i></i></div>
+      <button id="bJump" class="jump-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 4.5 12h4.5v8h6v-8h4.5z"/></svg></button>
+    </div>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <section id="sTitle" class="screen title" hidden>
+      <div class="title-hero" aria-hidden="true">
+        <img class="hero-camille" src="assets/img/camille-hero.webp" alt="" width="163" height="231">
+        <img class="hero-melon" src="assets/img/melon-hero.webp" alt="" width="140" height="157">
+      </div>
+      <div class="panel title-panel">
+        <h1 data-t="title">Camille au parc</h1>
+        <p class="tagline" data-t="tagline"></p>
+        <button class="btn primary big" id="bPlay" type="button"><span data-t="play">Jouer</span></button>
+        <div class="row">
+          <button class="btn" id="bLevels" type="button" data-t="levels">Niveaux</button>
+          <button class="btn" id="bSettings" type="button" data-t="settings">Réglages</button>
+        </div>
+        <fieldset class="seg" id="segDiff"><legend data-t="difficulty">Difficulté</legend>
+          <button type="button" data-diff="facile" data-t="facile"></button><button type="button" data-diff="normal" data-t="normal"></button><button type="button" data-diff="defi" data-t="defi"></button>
+        </fieldset>
+        <p class="hint" id="diffBlurb"></p>
+        <fieldset class="seg" id="segMode"><legend class="sr" data-t="solo"></legend>
+          <button type="button" data-mode="solo" data-t="solo"></button><button type="button" data-mode="duo" data-t="duo"></button>
+        </fieldset>
+        <p class="hint" id="modeHint"></p>
+        <p class="credit" data-t="music"></p>
+      </div>
+    </section>
+
+    <section id="sLevels" class="screen" hidden>
+      <div class="panel wide">
+        <div class="panel-head"><button class="icon-btn back" type="button" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5 1.5-1.5-6-6 6-6z"/></svg></button><h2 data-t="levels">Niveaux</h2><span class="diff-tag" id="levelsDiff"></span></div>
+        <ol class="level-list" id="levelList"></ol>
+      </div>
+    </section>
+
+    <section id="sSettings" class="screen" hidden>
+      <div class="panel">
+        <div class="panel-head"><button class="icon-btn back" type="button" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5 1.5-1.5-6-6 6-6z"/></svg></button><h2 data-t="settings">Réglages</h2></div>
+        <fieldset class="seg" id="segLang"><legend data-t="language">Langue</legend><button type="button" data-lang="fr">Français</button><button type="button" data-lang="en">English</button></fieldset>
+        <fieldset class="seg" id="segQuality"><legend data-t="quality">Graphismes</legend><button type="button" data-q="auto" data-t="qAuto"></button><button type="button" data-q="high" data-t="qHigh"></button><button type="button" data-q="light" data-t="qLight"></button></fieldset>
+        <fieldset class="seg" id="segSound"><legend data-t="sound">Son</legend><button type="button" data-snd="on" data-t="soundOn"></button><button type="button" data-snd="off" data-t="soundOff"></button></fieldset>
+        <p class="hint" data-t="touchHelp"></p>
+        <p class="hint" data-t="keysHelp"></p>
+        <p class="hint" data-t="rotate"></p>
+        <p class="credit" id="creditLine"></p>
+      </div>
+    </section>
+
+    <section id="sPause" class="screen dim" hidden>
+      <div class="panel">
+        <h2 data-t="paused">En pause</h2>
+        <button class="btn primary big" type="button" id="bResume" data-t="resume">Reprendre</button>
+        <button class="btn" type="button" id="bRestart" data-t="restart"></button>
+        <button class="btn" type="button" data-to-levels data-t="quit"></button>
+        <fieldset class="seg" id="segSound2"><legend data-t="sound">Son</legend><button type="button" data-snd="on" data-t="soundOn"></button><button type="button" data-snd="off" data-t="soundOff"></button></fieldset>
+      </div>
+    </section>
+
+    <section id="sDone" class="screen dim" hidden>
+      <div class="panel">
+        <p class="eyebrow" id="doneLevel"></p>
+        <h2 data-t="levelDone">Niveau réussi !</h2>
+        <div class="stars" id="doneStars" role="img"></div>
+        <dl class="stats" id="doneStats"></dl>
+        <p class="badge" id="doneBadge" hidden></p>
+        <p class="hint strong" id="doneGhost"></p>
+        <button class="btn primary big" type="button" id="bNext" data-t="next"></button>
+        <div class="row">
+          <button class="btn" type="button" id="bReplay" data-t="replay"></button>
+          <button class="btn" type="button" data-to-levels data-t="levels"></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="sOver" class="screen dim" hidden>
+      <div class="panel">
+        <h2 data-t="gameOver">Plus de vies</h2>
+        <p class="tagline" data-t="gameOverSub"></p>
+        <button class="btn primary big" type="button" id="bRetry" data-t="retry"></button>
+        <button class="btn" type="button" data-to-levels data-t="levels"></button>
+      </div>
+    </section>
+
+    <div id="loading"><img src="assets/img/slice-ui.webp" alt="" width="56" height="42"><p>Le parc se prépare…</p></div>
+  </div>
+  <script src="vendor/phaser.min.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
