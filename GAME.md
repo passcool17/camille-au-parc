@@ -1,6 +1,6 @@
 # GAME.md — Camille au parc
 
-Version **1.2.0** (2026-12-10, « profondeur comme la vidéo »). Moteur : Phaser 3.90.0 (Arcade Physics), sans build.
+Version **1.2.1** (2026-12-10, « profondeur comme la vidéo », passe d'art). Moteur : Phaser 3.90.0 (Arcade Physics), sans build.
 
 ## Concept
 
@@ -43,8 +43,16 @@ La v1.1 (2 chemins, bouton Allée) est retirée : le jeu revient au gameplay de 
 - **Pixel art** : chaque plan est dessiné petit (1 texel = 2 px du monde), bords nets, filtrage NEAREST.
 - **Raccords invisibles** : profils périodiques et formes répétées de part et d'autre du bord ; vérifié par `tests/proof-v12.cjs` (l'écart entre la dernière et la première colonne reste dans la plage des écarts normaux entre colonnes voisines (≤ 99e centile)).
 - **Recyclage des morceaux** (`src/chunks.js`) : troncs et lianes sont posés sur une ligne sans fin (positions et variantes tirées d'une graine) ; seulement 3 troncs et 7 lianes existent et sont réutilisés dans les deux sens. Le nombre d'objets ne change jamais ; mémoire mesurée sur une longue course (voir État).
-- **Avant-plan qui ne gêne pas** : un tronc passe environ toutes les 2,5 s quand Camille court et reste ~1 s à l'écran. S'il passe devant Camille, une bête, un melon, un pouvoir ou la crème glacée, il devient transparent (30 %) en ~0,15 s ; les lianes font pareil si un de ces objets est sous elles. L'herbe d'avant-plan reste sous la ligne des pieds.
+- **Avant-plan qui ne gêne pas** : un tronc passe environ toutes les 2,5 s quand Camille court et reste ~1 s à l'écran. S'il passe devant Camille, une bête, un melon, un pouvoir ou la crème glacée, seule la bande du tronc à cette hauteur devient transparente (20 %, bords adoucis) en ~0,15 s ; les lianes font pareil si un de ces objets est sous elles. L'herbe d'avant-plan reste sous la ligne des pieds.
 - **Zoom parallaxe** — déclencheur choisi : *intro du niveau* (départ serré à ×1,45, recul doux jusqu'à ×1 en ~2,5 s), *Camille immobile plus de 0,8 s* (gros plan ×1,15), *skate* (recul ×0,92). Comme dans la vidéo, le ciel et les montagnes bougent à peine et les troncs changent le plus.
+- **Passe d'art v1.2.1** (même périmètre, aucune fonction nouvelle) :
+  - feuillage dense : chaque touffe a une silhouette bosselée puis des centaines de petites feuilles de 1-2 px éclairées d'en haut à gauche (grands arbres, buissons, arbres des collines) ;
+  - sapins à étages en deux rangées ;
+  - montagnes en volume : deux chaînes de pics dentelés, face gauche éclairée, face droite ombrée, neige avec ravines ;
+  - falaise rocheuse comme à gauche dans la vidéo (paroi raide, aiguilles, fissures, corniches herbeuses), une par ~2 écrans ;
+  - verts plus chauds (jaune-vert), comme la vidéo ;
+  - troncs : seule la bande qui couvre Camille, une bête ou un melon devient transparente (20 %, bords adoucis) ; le reste du tronc reste une silhouette sombre et pleine ;
+  - tout est dessiné une seule fois dans des textures au début du niveau (~45 ms de plus au chargement du niveau sur la box), donc pas plus lent en jeu.
 - **Paysage** : les plans du fond rétrécissent un peu pour garder l'empilement montagnes → collines → arbres de la vidéo quand il y a moins de ciel.
 - **Qualité auto** : sous 45 fps deux fois 4 s de suite, la résolution baisse et les plans les plus lourds partent d'abord (nuages, banc de nuages, lianes, herbe d'avant-plan, puis montagnes et pics).
 
@@ -88,13 +96,13 @@ Un pouvoir ramassé réapparaît après 12 s.
 
 Finir un niveau ouvre le suivant. Étoiles selon le temps.
 
-## État (v1.2.0)
+## État (v1.2.1)
 
 Fonctionne (testé en Chrome sans tête, 412x915 et 915x412) : 8 plans + ciel, troncs, lianes et herbe d'avant-plan sur une 3e caméra, fondu des troncs sur Camille, recyclage (nombre d'objets constant), zoom d'intro / immobile / skate, les 5 niveaux, pad 4 directions dans le bon sens, bouton Saut, clavier, écrasement d'oie, melons, fin de niveau, fantôme (format v3 ; anciennes clés v1/v2 effacées au démarrage), panneaux de fin et de réglages entiers en paysage, icône melon collée à son nombre, espaces fines en français, bouton plein écran, rotation, console propre.
 
 Corrigé : le tremplin et la bascule testent maintenant tout le trajet des pieds entre deux images (plus de tremplin raté à 14–30 fps) ; zone de la bascule élargie (±66 px, bande de 76 px au lieu de 56).
 
-Faible : les plans sont dessinés en code, moins riches que l'art fait main de la vidéo (feuillage, nuages moins détaillés). Rendu logiciel sans GPU : ~30–35 fps (pas un téléphone).
+Faible : l'art est dessiné en code ; plus proche de la vidéo depuis la v1.2.1, mais les nuages et les collines restent plus simples que l'art fait main de la vidéo. Rendu logiciel sans GPU sur la box chargée : ~19–20 fps, même vitesse que la v1.2.0 et environ 25 % plus lent que la v1.0 (pas un téléphone).
 
 Pas testé : vrai Galaxy S20 FE (fps réels), son à l'oreille, mode hors ligne, installation PWA, manette réelle, plein écran réel sur Android.
 

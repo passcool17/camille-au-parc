@@ -192,10 +192,95 @@ function profile(r, w, n, amp, jag = 0) {
 function blob(c, x, y, rr) { c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); }
 
 /** Leafy clump: dark base, mid, light top-left highlights (the video's bush/crown look). */
-function leafClump(c, x, y, rr, cols, r) {
-  c.fillStyle = cols[2]; for (let i = 0; i < 7; i++) { const a = i * 0.9; blob(c, x + Math.cos(a) * rr * 0.55, y + Math.sin(a) * rr * 0.4 + rr * 0.1, rr * 0.55); }
-  c.fillStyle = cols[0]; for (let i = 0; i < 6; i++) { const a = i * 1.05; blob(c, x + Math.cos(a) * rr * 0.45 - rr * 0.05, y + Math.sin(a) * rr * 0.32 - rr * 0.05, rr * 0.48); }
-  c.fillStyle = cols[1]; for (let i = 0; i < 6; i++) { const a = -2.5 + r() * 1.6, d = rr * (0.2 + r() * 0.4); blob(c, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7, rr * (0.12 + r() * 0.12)); }
+/**
+ * Leafy clump (v1.2.1): bumpy dark silhouette, mid body, then dense 1-2 px leaf pixels lit from the
+ * top-left (the video's foliage look). cols = [mid, light, dark]. Deterministic for a given seed, so
+ * copies drawn by wrap() match exactly.
+ */
+function leafClump(c, x, y, rr, cols, seed) {
+  const r = rng(typeof seed === 'number' ? seed : (seed() * 1e9) | 0);
+  const hi = shade(cols[1], 0.28), mid2 = shade(cols[0], 0.12), dk2 = shade(cols[2], -0.25);
+  c.fillStyle = cols[2];
+  for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; blob(c, x + Math.cos(a) * rr * 0.78, y + Math.sin(a) * rr * 0.66 + rr * 0.08, rr * (0.26 + r() * 0.1)); }
+  blob(c, x, y + rr * 0.06, rr * 0.78);
+  c.fillStyle = cols[0];
+  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; blob(c, x + Math.cos(a) * rr * 0.58 - rr * 0.1, y + Math.sin(a) * rr * 0.48 - rr * 0.12, rr * (0.24 + r() * 0.08)); }
+  blob(c, x - rr * 0.1, y - rr * 0.12, rr * 0.56);
+  const n = Math.round(rr * rr * 1.1);
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rr * 0.9, px = Math.round(x + Math.cos(a) * d), py = Math.round(y + Math.sin(a) * d * 0.8);
+    const lit = (-(px - x) * 0.6 - (py - y)) / rr + (r() - 0.5) * 0.8;
+    c.fillStyle = lit > 0.75 ? hi : lit > 0.3 ? cols[1] : lit > -0.15 ? mid2 : lit > -0.55 ? cols[0] : r() < 0.5 ? cols[2] : dk2;
+    c.fillRect(px, py, 2, 1); c.fillRect(px + (r() < 0.5 ? 0 : 1), py + 1, 1, 1);
+  }
+}
+
+/** One snowy mountain: jagged edges, lit left face, shaded right face, snow cap with gullies. */
+function mountain(c, x, apex, hw, base, M, r) {
+  const jag = (n) => (r() - 0.5) * n;
+  const L = [[x, apex]], R = [[x, apex]];
+  for (let t = 0.08; t < 1; t += 0.08) { const y = apex + (base - apex) * t; L.push([x - hw * t + jag(6), y]); R.push([x + hw * t + jag(6), y]); }
+  L.push([x - hw, base]); R.push([x + hw, base]);
+  const ridge = []; for (let t = 0; t <= 1; t += 0.1) ridge.push([x + Math.sin(t * 9 + x) * 4 * t + hw * 0.12 * t, apex + (base - apex) * t]);
+  const poly = (pts, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const p of pts) c.lineTo(p[0], p[1]); c.closePath(); c.fill(); };
+  poly([...L, ...ridge.slice().reverse()], M.lit);
+  poly([...R, ...ridge.slice().reverse()], M.shade);
+  // snow cap down to ~38 % with a ragged lower edge, shaded on the right of the ridge
+  const capY = apex + (base - apex) * (0.3 + r() * 0.12);
+  const capL = L.filter((p) => p[1] <= capY), capR = R.filter((p) => p[1] <= capY), edge = [];
+  const lx = capL[capL.length - 1][0], rx = capR[capR.length - 1][0];
+  for (let k = 0; k <= 10; k++) { const ex = lx + (rx - lx) * (k / 10); edge.push([ex, capY + (k % 2 ? 6 + r() * 10 : -2 + r() * 4)]); }
+  const mid = edge.findIndex((p) => p[0] >= x + hw * 0.04);
+  poly([...capL, ...edge.slice(0, mid + 1).reverse(), ridge[0]], M.snow);
+  poly([...capR, ...edge.slice(mid).reverse()], M.snowShade);
+  // gullies and streaks
+  for (let k = 0; k < 5; k++) {
+    const gx = x + (r() - 0.6) * hw * 0.7, gy = capY + r() * 6, len = 10 + r() * 26;
+    c.fillStyle = gx < x ? M.snow : M.snowShade; for (let j = 0; j < len; j += 2) c.fillRect(Math.round(gx + j * 0.25), Math.round(gy + j), 1, 2);
+  }
+  c.fillStyle = M.dark; for (let k = 0; k < 6; k++) { const gx = x + (r() - 0.3) * hw * 0.9, gy = capY + 10 + r() * (base - capY) * 0.6; c.fillRect(Math.round(gx), Math.round(gy), 1, 6 + r() * 10); }
+}
+
+/** Dramatic rock cliff (the crag on the left of the video): steep faces, strata, ledges with grass. */
+function cliff(c, x, top, w, base, th, r) {
+  // jagged crag silhouette: steep left wall, spires on top, stepped right side
+  const outline = [[x, base]], N = 22;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, prof = t < 0.08 ? 1 - t / 0.08 * 0.85 : t < 0.5 ? 0.15 * Math.abs(Math.sin(t * 19)) : 0.15 + (t - 0.5) * 1.5;
+    outline.push([x + w * t, top + Math.min(1, prof) * (base - top) * 0.75 + (r() - 0.5) * 8]);
+  }
+  outline.push([x + w, base]);
+  const poly = (pp, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(pp[0][0], pp[0][1]); for (const p of pp) c.lineTo(p[0], p[1]); c.closePath(); c.fill(); };
+  poly(outline, th.rock);
+  // lit left faces: vertical slabs from the outline down, brightest on the left
+  for (let i = 1; i < outline.length - 2; i++) {
+    const [ox, oy] = outline[i], [nx] = outline[i + 1];
+    if ((i % 3) === 0 || i < 4) poly([[ox, oy], [nx, outline[i + 1][1]], [nx - 3, base], [ox - 6, base]], i < 4 ? th.rockLight : shade(th.rock, 0.12));
+  }
+  // dark right side and cracks
+  poly([[x + w * 0.62, top + (base - top) * 0.32], [x + w, base], [x + w * 0.66, base]], th.rockDark);
+  for (let k = 0; k < 16; k++) {
+    let cx = x + w * (0.08 + r() * 0.75), cy = top + 14 + r() * (base - top - 20); const len = 8 + r() * 26;
+    c.fillStyle = th.rockDark; for (let j = 0; j < len; j += 2) { c.fillRect(Math.round(cx), Math.round(cy + j), 1, 2); cx += (r() - 0.5) * 1.6; }
+  }
+  for (let k = 0; k < 14; k++) { const sx = x + w * (0.05 + r() * 0.7), sy = top + 20 + r() * (base - top - 30); c.fillStyle = th.rockDark; c.fillRect(Math.round(sx), Math.round(sy), 4 + r() * 10, 1); c.fillStyle = th.rockLight; c.fillRect(Math.round(sx), Math.round(sy) - 1, 2 + r() * 5, 1); }
+  // grassy ledges
+  for (let k = 0; k < 7; k++) { const lx = x + w * (0.08 + r() * 0.6), ly = top + 30 + r() * (base - top - 50); c.fillStyle = th.hillNear; c.fillRect(Math.round(lx), Math.round(ly), 5 + r() * 8, 2); c.fillStyle = th.hillFar; c.fillRect(Math.round(lx) + 1, Math.round(ly) - 1, 3, 1); }
+}
+
+/** Conifer with 4-5 ragged tiers, lit on the left. */
+function pine(c, x, base, ph, cols, r) {
+  c.fillStyle = cols[2]; c.fillRect(x - 1, base - 3, 2, 4);
+  const tiers = 4 + (r() < 0.5 ? 1 : 0);
+  for (let t = 0; t < tiers; t++) {
+    const ty = base - 3 - (t / tiers) * ph, th2 = ph / tiers * 1.5, hw = (1 - t / tiers) * ph * 0.32 + 2;
+    for (let k = 0; k < th2; k++) {
+      const w2 = Math.round(hw * (k / th2)) + ((k + t) % 3 === 0 ? 1 : 0), yy = Math.round(ty - th2 + k);
+      c.fillStyle = cols[0]; c.fillRect(Math.round(x - w2), yy, w2 * 2 + 1, 1);
+      c.fillStyle = cols[1]; c.fillRect(Math.round(x - w2), yy, Math.max(1, Math.round(w2 * 0.6)), 1);
+      c.fillStyle = cols[2]; c.fillRect(Math.round(x + w2 * 0.4), yy, Math.max(1, Math.round(w2 * 0.6)) + 1, 1);
+    }
+  }
 }
 
 export function makeThemeTextures(scene, th, seed) {
@@ -223,93 +308,93 @@ export function makeThemeTextures(scene, th, seed) {
       });
     }
   });
-  // P2 far snowy mountains: big, pale blue, heaviest haze.
+  // P2 far snowy mountains: two ranges of jagged peaks with volume (lit / shaded faces, snow caps), heavy haze.
   r = rng(seed * 11 + 3);
-  const mt = profile(r, PW, 14, 1, true), mj = profile(r, PW, 64, 1, true);
   pixTex(scene, 'mtnFar', PW, 256, (c, w, h) => {
-    const top = (x) => 22 + (1 - mt(x)) * 70 + mj(x) * 12;
-    c.fillStyle = th.mtn;
-    c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x++) c.lineTo(x, top(x)); c.lineTo(w, h); c.fill();
-    // shaded right faces + snow above the snow line (shaded snow on the right faces)
-    const snowLine = 62;
-    for (let x = 0; x < w; x++) {
-      const t = Math.round(top(x)), right = mt((x + 3) % w) < mt((x + w - 3) % w);
-      if (right) { c.fillStyle = th.mtnShade; c.fillRect(x, t, 1, h - t); }
-      if (t < snowLine) { c.fillStyle = right ? th.cloudShade : th.snow; c.fillRect(x, t, 1, Math.max(3, snowLine - t - Math.round(4 + 4 * Math.sin((x / w) * Math.PI * 2 * 11)))); }
+    const back = { lit: shade(th.mtn, 0.12), shade: th.mtn, snow: th.snow, snowShade: th.cloudShade, dark: th.mtnShade };
+    const front = { lit: th.mtn, shade: th.mtnShade, snow: th.snow, snowShade: th.cloudShade, dark: shade(th.mtnShade, -0.15) };
+    for (const [M, n, y0, y1] of [[back, 6, 12, 60], [front, 5, 40, 95]]) {
+      for (let i = 0; i < n; i++) {
+        const x = ((i + 0.2 + r() * 0.6) / n) * w, apex = y0 + r() * (y1 - y0), hw = (h - apex) * (0.55 + r() * 0.35), s2 = (r() * 1e9) | 0;
+        wrap(w, x, (xx) => mountain(c, xx, apex, hw, h, M, rng(s2)));
+      }
     }
-    haze(c, w, h, mixHex(th.haze, '#ffffff', 0.1), 0.42 + th.fog);
+    haze(c, w, h, mixHex(th.haze, '#ffffff', 0.1), 0.3 + th.fog);
   });
   // P3 cloud bank rolling between the mountains and the peaks.
   r = rng(seed * 13 + 5);
   pixTex(scene, 'cloudBank', PW, 64, (c, w, h) => {
     c.fillStyle = th.cloudShade; c.fillRect(0, h - 18, w, 18);
-    for (let i = 0; i < 40; i++) { const x = (i / 40) * w + r() * 6, rr = 9 + r() * 12; wrap(w, x, (xx) => { c.fillStyle = th.cloudShade; blob(c, xx, h - 16, rr + 2); c.fillStyle = th.cloud; blob(c, xx - 2, h - 20, rr); }); }
-    haze(c, w, h, hz, 0.12 + th.fog * 0.5);
+    for (let i = 0; i < 40; i++) { const x = (i / 40) * w + r() * 6, rr = 9 + r() * 12; wrap(w, x, (xx) => { c.fillStyle = th.cloudShade; blob(c, xx, h - 16, rr + 2); c.fillStyle = th.cloud; blob(c, xx - 2, h - 20, rr); c.fillStyle = '#ffffff'; blob(c, xx - 4, h - 23, rr * 0.45); }); }
+    haze(c, w, h, hz, 0.1 + th.fog * 0.5);
   });
-  // P4 rocky peaks (brown-grey, a few per tile, lit left faces), medium haze.
+  // P4 dramatic rock cliff + a rocky peak per tile, medium haze.
   r = rng(seed * 17 + 7);
-  pixTex(scene, 'peaks', PW, 256, (c, w, h) => {
-    for (let i = 0; i < 4; i++) {
-      const x = (i + 0.2 + r() * 0.5) * (w / 4), pw = 34 + r() * 30, ph = 50 + r() * 55;
-      wrap(w, x, (xx) => {
-        c.fillStyle = th.rock; c.beginPath(); c.moveTo(xx - pw, h); c.lineTo(xx - pw * 0.25, h - ph * 0.82); c.lineTo(xx, h - ph); c.lineTo(xx + pw * 0.35, h - ph * 0.7); c.lineTo(xx + pw, h); c.fill();
-        c.fillStyle = th.rockLight; c.beginPath(); c.moveTo(xx - pw * 0.7, h); c.lineTo(xx - pw * 0.25, h - ph * 0.82); c.lineTo(xx, h - ph); c.lineTo(xx - pw * 0.1, h - ph * 0.5); c.lineTo(xx - pw * 0.3, h); c.fill();
-        c.fillStyle = th.rockDark; for (let k = 0; k < 5; k++) c.fillRect(xx + r() * pw * 0.6, h - ph * (0.2 + r() * 0.5), 2 + r() * 4, 1);
-      });
-    }
-    haze(c, w, h, hz, 0.24 + th.fog * 0.6);
+  pixTex(scene, 'peaks', PW * 2, 256, (c, w, h) => { // 1024 wide: the crag shows once per ~2 screens
+    const cx = r() * w * 0.3, s1 = (r() * 1e9) | 0;
+    wrap(w, cx, (xx) => cliff(c, xx, 30, 170, h, th, rng(s1)));
+    for (const f of [0.4, 0.72]) { const px = cx + w * (f + r() * 0.1), s2 = (r() * 1e9) | 0, ph = 100 + r() * 50;
+    wrap(w, px, (xx) => mountain(c, xx, ph, 60, h, { lit: th.rockLight, shade: th.rock, snow: th.rockLight, snowShade: th.rock, dark: th.rockDark }, rng(s2))); }
+    haze(c, w, h, hz, 0.1 + th.fog * 0.5);
   });
-  // P5 rolling hills with lone round trees, light haze.
+  // P5 rolling hills: lit rims, dithered slopes, lone round trees, light haze.
   r = rng(seed * 19 + 9);
   const hb = profile(r, PW, 6, 1), hf = profile(r, PW, 8, 1);
   pixTex(scene, 'hills', PW, 256, (c, w, h) => {
-    c.fillStyle = th.hillFar; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x++) c.lineTo(x, 14 + hb(x) * 34); c.lineTo(w, h); c.fill();
-    c.fillStyle = th.hillNear; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x++) c.lineTo(x, 42 + hf(x) * 30); c.lineTo(w, h); c.fill();
-    c.fillStyle = shade(th.hillNear, 0.12); for (let x = 0; x < w; x++) c.fillRect(x, 42 + hf(x) * 30, 1, 2);
-    for (let i = 0; i < 5; i++) {
-      const x = (i + r()) * (w / 5), y = 14 + hb(x) * 34 + 6, rr = 9 + r() * 5;
-      wrap(w, x, (xx) => { c.fillStyle = '#4a3326'; c.fillRect(xx - 1, y - 2, 3, 8); leafClump(c, xx, y - rr * 0.9, rr, th.tree, r); });
+    for (const [col, y0, amp, prof] of [[th.hillFar, 14, 34, hb], [th.hillNear, 42, 30, hf]]) {
+      c.fillStyle = col; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x++) c.lineTo(x, y0 + prof(x) * amp); c.lineTo(w, h); c.fill();
+      c.fillStyle = shade(col, 0.18); for (let x = 0; x < w; x++) c.fillRect(x, Math.round(y0 + prof(x) * amp), 1, 3);
+      c.fillStyle = shade(col, -0.1); for (let x = 0; x < w; x += 2) { const t = Math.round(y0 + prof(x) * amp); for (let y = t + 14 + (x % 4); y < t + 60; y += 6) c.fillRect(x, y, 1, 1); }
     }
-    haze(c, w, h, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.16 + th.fog * 0.4);
+    for (let i = 0; i < 5; i++) {
+      const x = (i + r()) * (w / 5), y = 14 + hb(x) * 34 + 6, rr = 9 + r() * 5, s2 = (r() * 1e9) | 0;
+      wrap(w, x, (xx) => { c.fillStyle = '#4a3326'; c.fillRect(xx - 1, y - 2, 3, 8); leafClump(c, xx, y - rr * 0.9, rr, th.tree, s2); });
+    }
+    haze(c, w, h, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.14 + th.fog * 0.4);
   });
-  // P6 far pine forest band (behind the hills): small dark pines, teal haze.
+  // P6 far pine forest band (behind the hills): two rows of tiered conifers, teal haze.
   r = rng(seed * 47 + 31);
   const pp = profile(r, PW, 9, 1);
   pixTex(scene, 'pines', PW, 128, (c, w, H) => {
     const h = 70; // pines drawn in the top 70 texels, solid forest below (no gap down to the hills)
-    c.fillStyle = th.pine; c.fillRect(0, h - 22, w, H - h + 22);
-    for (let x = 0; x < w; x += 5) {
-      const base = h - 18 - pp(x) * 14, ph = 14 + ((r() * 12) | 0);
-      c.fillStyle = (x / 5) % 3 ? th.pine : shade(th.pine, 0.18);
-      for (let k = 0; k < ph; k++) { const hw = Math.max(0, Math.round((k / ph) * 4)); c.fillRect(x - hw + 2, base - ph + k, hw * 2 + 1, 1); }
-      c.fillRect(x + 1, base, 2, h - base);
+    const cols = [th.pine, shade(th.pine, 0.22), shade(th.pine, -0.3)];
+    c.fillStyle = cols[2]; c.fillRect(0, h - 20, w, H - h + 20);
+    for (const [step, dy, k] of [[7, -8, 0.8], [6, 0, 1]]) {
+      for (let x = 2; x < w; x += step) {
+        const ph = (16 + r() * 16) * k, base = Math.round(h - 14 - pp(x) * 12 + dy + r() * 3), s2 = (r() * 1e9) | 0;
+        wrap(w, x, (xx) => pine(c, xx, base, ph, cols, rng(s2)));
+      }
     }
-    haze(c, w, H, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.32 + th.fog * 0.5);
+    haze(c, w, H, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.3 + th.fog * 0.5);
   });
-  // P8 big close trees: round layered crowns on visible trunks (the video's big near tree line).
+  // P8 big close trees: layered crowns of dense leaves on branching trunks.
   r = rng(seed * 23 + 11);
   pixTex(scene, 'trees', PW, 256, (c, w, h) => {
     for (let i = 0; i < 8; i++) {
-      const x = (i / 8) * w + r() * 30, y = 70 + r() * 36, rr = 30 + r() * 14;
+      const x = (i / 8) * w + r() * 30, y = 70 + r() * 36, rr = 30 + r() * 14, s2 = (r() * 1e9) | 0;
       wrap(w, x, (xx) => {
-        c.fillStyle = '#4a2e1c'; c.fillRect(xx - 4, y, 8, h - y);
-        c.fillRect(xx - 3 - 12, y + 30, 14, 3); c.fillRect(xx + 3, y + 24, 14, 3);
-        leafClump(c, xx - rr * 0.5, y + rr * 0.35, rr * 0.7, th.tree, r);
-        leafClump(c, xx + rr * 0.55, y + rr * 0.3, rr * 0.68, th.tree, r);
-        leafClump(c, xx, y - rr * 0.2, rr * 0.85, th.tree, r);
+        const rs = rng(s2);
+        c.fillStyle = '#3e2616'; c.fillRect(xx - 4, y, 9, h - y);
+        c.fillStyle = '#5a3a22'; c.fillRect(xx - 3, y, 3, h - y);
+        c.fillStyle = '#3e2616'; c.fillRect(xx - 16, y + 26, 14, 3); c.fillRect(xx + 3, y + 20, 16, 3); c.fillRect(xx - 17, y + 18, 3, 10); c.fillRect(xx + 17, y + 12, 3, 10);
+        leafClump(c, xx - rr * 0.62, y + rr * 0.3, rr * 0.62, th.tree, rs);
+        leafClump(c, xx + rr * 0.62, y + rr * 0.25, rr * 0.6, th.tree, rs);
+        leafClump(c, xx - rr * 0.3, y - rr * 0.35, rr * 0.6, th.tree, rs);
+        leafClump(c, xx + rr * 0.32, y - rr * 0.42, rr * 0.56, th.tree, rs);
+        leafClump(c, xx, y - rr * 0.05, rr * 0.7, th.tree, rs);
       });
     }
-    haze(c, w, h, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.05 + th.fog * 0.15);
+    haze(c, w, h, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.04 + th.fog * 0.12);
   });
   // P7 big bright bushes with flowers, right behind the play line (no haze, full contrast).
   r = rng(seed * 29 + 13);
   pixTex(scene, 'bushes', PW, 128, (c, w, h) => {
+    c.fillStyle = th.bushDark; c.fillRect(0, h - 10, w, 10);
     for (let i = 0; i < 19; i++) {
-      const x = (i / 19) * w + r() * 12, rr = 13 + r() * 9;
-      wrap(w, x, (xx) => leafClump(c, xx, h - rr * 0.75, rr, [th.bush, th.bushLight, th.bushDark], r));
+      const x = (i / 19) * w + r() * 12, rr = 13 + r() * 9, s2 = (r() * 1e9) | 0;
+      wrap(w, x, (xx) => leafClump(c, xx, h - rr * 0.75, rr, [th.bush, th.bushLight, th.bushDark], s2));
     }
-    c.fillStyle = th.bushDark; c.fillRect(0, h - 8, w, 8);
-    for (let i = 0; i < 18; i++) { const x = r() * w, y = h - 6 - r() * 18; wrap(w, x, (xx) => { c.fillStyle = ['#ff5a5a', '#ffd84a', '#5aa8ff', '#ffffff'][(r() * 4) | 0]; c.fillRect(xx, y, 2, 2); }); }
+    for (let i = 0; i < 26; i++) { const x = r() * w, y = h - 6 - r() * 22, col = ['#ff5a5a', '#ffd84a', '#5aa8ff', '#ffffff'][(r() * 4) | 0]; wrap(w, x, (xx) => { c.fillStyle = col; c.fillRect(xx, y, 2, 2); c.fillStyle = '#fff3b0'; c.fillRect(xx, y, 1, 1); }); }
   });
   // World ground (play plane): bright grass with blades, dark rim, brown dirt with stones and roots.
   r = rng(seed * 31 + 17);

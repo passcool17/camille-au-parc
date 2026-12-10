@@ -1,5 +1,5 @@
 // Tuning in one place. World units: ground top is y = 640, y grows down.
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 export const GROUND_Y = 640;
 export const KILL_Y = 980;
 

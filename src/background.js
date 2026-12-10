@@ -28,7 +28,7 @@ export const FRONT = {
 export function layerScale(L, z, m = 1) { return (z / m) * (1 + (m - 1) * L.react) * TEXEL; }
 export const kept = (L, tier) => !(L.drop !== undefined && tier >= L.drop);
 
-const FADE = 0.3;
+const FADE = 0.2;
 const overlaps = (x0, x1, rects, y1 = Infinity) => rects.some((r) => r.x1 > x0 && r.x0 < x1 && r.y0 < y1);
 
 export class Parallax {
@@ -56,10 +56,12 @@ export class Parallax {
     this.grass = kept(G, tier) ? { L: G, ts: add(s.add.tileSprite(0, 0, 16, 16, G.key).setOrigin(0, 0).setDepth(210), fg) } : null;
     const T = FRONT.trunks, th = s.textures.get('trunk').getSourceImage().height;
     this.trunkPool = new ChunkPool(T.n, T.gap[0], T.gap[1], 2, seed * 3 + 1);
-    this.trunks = this.trunkPool.items.map(() => ({
-      trunk: add(s.add.tileSprite(0, 0, TRUNK_W, th, 'trunk').setOrigin(0.5, 0).setDepth(220), fg),
-      crown: add(s.add.image(0, 0, 'vines').setOrigin(0.5, 0.12).setDepth(221), fg), a: 1,
-    }));
+    // Each trunk = 5 stacked strips (solid / soft edge / see-through window / soft edge / solid): only the
+    // part that covers Camille, a critter or a melon fades; the rest stays a solid dark silhouette.
+    this.trunks = this.trunkPool.items.map(() => {
+      const segs = [0, 1, 2, 3, 4].map(() => add(s.add.tileSprite(0, 0, TRUNK_W, th, 'trunk').setOrigin(0.5, 0).setDepth(220), fg));
+      return { segs, trunk: segs[0], crown: add(s.add.image(0, 0, 'vines').setOrigin(0.5, 0.12).setDepth(221), fg), a: 1, y0: 0, y1: 0 };
+    });
     const V = FRONT.vines;
     this.vinePool = kept(V, tier) ? new ChunkPool(V.n, V.gap[0], V.gap[1], 2, seed * 5 + 2) : null;
     this.vines = this.vinePool ? this.vinePool.items.map(() => ({ img: add(s.add.image(0, 0, 'vines').setOrigin(0.5, 0.05).setDepth(215), fg), a: 1 })) : [];
@@ -97,11 +99,23 @@ export class Parallax {
     }
     const k = 1 - Math.exp(-8 * dt);
     this.updatePool(this.trunkPool, FRONT.trunks, scrollX, z, m, W, (it, item, x, sc) => {
-      const w = TRUNK_W * sc, x0 = x - w / 2, x1 = x + w / 2;
-      it.a += ((overlaps(x0 - 6, x1 + 6, avoid) ? FADE : 1) - it.a) * k;
-      it.trunk.setScale(sc).setPosition(x, 0).setAlpha(it.a); it.trunk.height = Math.ceil(H / sc) + 1;
-      it.trunk.setFlipX(item.v === 1);
-      it.crown.setScale(sc * 1.25).setPosition(x, 0).setFlipX(item.v === 1).setAlpha(it.a);
+      const w = TRUNK_W * sc, x0 = x - w / 2 - 6, x1 = x + w / 2 + 6;
+      let y0 = Infinity, y1 = -Infinity;
+      for (const r of avoid) if (r.x1 > x0 && r.x0 < x1) { y0 = Math.min(y0, r.y0); y1 = Math.max(y1, r.y1); }
+      const hit = y1 > y0;
+      if (hit) { it.y0 = Math.max(0, Math.floor(y0 - 18)); it.y1 = Math.min(H, Math.ceil(y1 + 18)); }
+      it.a += ((hit ? FADE : 1) - it.a) * k;
+      if (it.a > 0.99) { it.y0 = 0; it.y1 = 0; }
+      const e = Math.round(10 * sc), open = it.y1 > it.y0;
+      const cuts = open ? [0, Math.max(0, it.y0 - e), it.y0, it.y1, Math.min(H, it.y1 + e), H + sc] : [0, 0, 0, 0, 0, H + sc];
+      const alphas = [1, (1 + it.a) / 2, it.a, (1 + it.a) / 2, 1];
+      it.segs.forEach((seg, i) => {
+        const ya = cuts[i], yb = Math.max(ya, cuts[i + 1]), hh = (yb - ya) / sc;
+        seg.setVisible(hh >= 0.5).setScale(sc).setPosition(x, ya).setFlipX(item.v === 1).setAlpha(alphas[i]);
+        seg.height = Math.max(1, Math.ceil(hh)); seg.tilePositionY = ya / sc;
+      });
+      const crownHit = it.y1 > it.y0 && it.y0 < 90 * sc;
+      it.crown.setScale(sc * 1.25).setPosition(x, 0).setFlipX(item.v === 1).setAlpha(crownHit ? it.a : 1);
     }, this.trunks);
     if (this.vinePool) this.updatePool(this.vinePool, FRONT.vines, scrollX, z, m, W, (it, item, x, sc) => {
       const w = 160 * sc;
@@ -114,9 +128,9 @@ export class Parallax {
     const left = scrollX * P.f, right = left + W / zz;   // visible window in layer px
     const sc = zz * TEXEL * fit;
     for (const item of pool.update(left, right, 140)) {
-      const v = views[item.id], objs = v.trunk ? [v.trunk, v.crown] : [v.img];
-      for (const o of objs) o.setVisible(item.on);
-      if (!item.on) { v.a = 1; continue; }
+      const v = views[item.id];
+      if (!item.on) { for (const o of v.segs ? [...v.segs, v.crown] : [v.img]) o.setVisible(false); v.a = 1; continue; }
+      if (v.img) v.img.setVisible(true); else v.crown.setVisible(true);
       place(v, item, Math.round((item.u - left) * zz), sc);
     }
   }
