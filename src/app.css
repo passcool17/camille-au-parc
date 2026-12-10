@@ -47,7 +47,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .screen { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: calc(var(--s4) + var(--safe-t)) calc(var(--s4) + var(--safe-r)) calc(var(--s4) + var(--safe-b)) calc(var(--s4) + var(--safe-l)); z-index: 30; }
 .screen.dim { background: rgba(20, 30, 24, .45); align-items: center; }
 #sLevels, #sSettings { background: rgba(20, 30, 24, .35); align-items: center; }
-.panel { position: relative; width: min(100%, 420px); max-height: 100%; overflow: auto; background: var(--cream); border: 2px solid var(--ink); border-radius: var(--r-l); padding: var(--s5); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--s3); overscroll-behavior: contain; touch-action: pan-y; }
+.panel { position: relative; width: min(100%, 420px); max-height: 100%; overflow: hidden auto; background: var(--cream); border: 2px solid var(--ink); border-radius: var(--r-l); padding: var(--s5); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--s3); overscroll-behavior: contain; touch-action: pan-y; }
 .panel.wide { width: min(100%, 760px); }
 .panel h1 { margin: 0; font-size: clamp(36px, 10vw, 52px); line-height: .95; font-weight: 1000; letter-spacing: -.02em; color: var(--ink); }
 .panel h2 { margin: 0; font-size: 28px; font-weight: 1000; letter-spacing: -.01em; }
@@ -155,4 +155,27 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .panel h2 { font-size: 22px; }
   .panel .btn.big { min-height: 48px; }
   .stars svg { width: 34px; height: 34px; }
+}
+
+/* v1.2.2: very short landscape (down to 360 px high): nothing scrolls.
+   Title = 2 columns (title, play, levels | difficulty, mode); Settings = tighter, rotate hint hidden. */
+@media (orientation: landscape) and (max-height: 440px) {
+  .screen { padding-top: calc(var(--s2) + var(--safe-t)); padding-bottom: calc(var(--s2) + var(--safe-b)); }
+  .title-hero { min-width: 0; }
+  .title-panel { width: min(68vw, 620px); display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row dense; column-gap: var(--s4); row-gap: var(--s2); padding: var(--s3) var(--s4); align-content: center; }
+  .title-panel > h1 { grid-column: 1; grid-row: 1; font-size: 30px; align-self: end; }
+  .title-panel > #bPlay { grid-column: 1; grid-row: 2; min-height: 48px; }
+  .title-panel > .row { grid-column: 1; grid-row: 3; }
+  .title-panel > #segDiff { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+  .title-panel > #diffBlurb { grid-column: 2; grid-row: 3; align-self: start; margin: 0; }
+  .title-panel > #segMode { grid-column: 1 / -1; grid-row: 4; }
+  .title-panel > #modeHint { grid-column: 1 / -1; grid-row: 5; margin: 0; }
+  .seg { padding: 3px; }
+  .seg legend { font-size: 11px; padding-bottom: 0; }
+  .seg button { min-height: 38px; font-size: 15px; }
+  .btn { min-height: 42px; }
+  #sSettings .panel { padding: var(--s2) var(--s4); row-gap: var(--s1); }
+  #sSettings .panel .hint:nth-of-type(3), #sSettings .panel > p[data-t="rotate"] { display: none; }
+  #sSettings .panel > .panel-head .icon-btn { width: 40px; height: 40px; }
+  #sSettings .panel h2 { font-size: 20px; }
 }

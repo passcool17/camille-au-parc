@@ -4,11 +4,12 @@ import { LEVELS, THEMES, groundAt } from './levels.js';
 import { makeStaticTextures, makeThemeTextures, TEXEL, TRUNK_W } from './textures.js';
 import { Parallax } from './background.js';
 import { Fx } from './fx.js';
-import { controlBand, zoomFor, frameCamera } from './view.js';
+import { controlBand, zoomFor, frameCamera, GROUND_MARGIN } from './view.js';
 import { Player, FRAME_IDS } from './world/player.js';
 import { Enemy } from './world/enemies.js';
 import { Swing, Seesaw, Ramp, Spring } from './world/props.js';
-import { ZOOM, zoomTarget, easeZoom } from './zoom.js';
+import { ZOOM, zoomTarget, easeZoom, introOver } from './zoom.js';
+import { QualityWatch } from './quality.js';
 import { createRecorder, decode, sampleAt, duration } from './ghost.js';
 
 const SKY_REF = 760; // world px above the ground in the S20 FE portrait view
@@ -261,11 +262,12 @@ export class GameScene extends Phaser.Scene {
     this.paused = false;
     this.physics.world.isPaused = false;
     this.hudDirty = true;
-    this.fpsAcc = { t: 0, f: 0, warm: 3, bad: 0 };
+    this.qwatch = new QualityWatch();
     if (!this.attract) this.time = 0;
     // Zoom parallax, level intro: start close (planes spread by depth) and ease out to the play zoom.
     this.zoomM = this.attract ? 1 : ZOOM.intro;
     this.stillT = 0;
+    this.introT = 0;
     this.syncCams();
     this.emitHud(true);
   }
@@ -331,18 +333,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   trackFps(dt) {
-    const a = this.fpsAcc;
-    if (!a || this.state !== 'play' || this.paused) return;
-    if (a.warm > 0) { a.warm -= dt; return; }
-    a.t += dt; a.f++;
-    if (a.t >= 4) {
-      const fps = a.f / a.t;
-      this.lastFps = fps;
-      a.t = 0; a.f = 0;
-      // Two slow windows in a row (8 s) before lightening: one hiccup (loading, GC) is not enough.
-      a.bad = fps < 45 ? (a.bad || 0) + 1 : 0;
-      if (a.bad >= 2) { a.bad = 0; this.app.lighten(fps); }
-    }
+    const w = this.qwatch;
+    if (!w || this.state !== 'play' || this.paused) return;
+    if (w.tick(dt)) { this.lastFps = w.fps; this.app.lighten(w.fps); }
+    else if (w.fps) this.lastFps = w.fps;
   }
 
   updateAttract(dt) {
@@ -537,8 +531,11 @@ export class GameScene extends Phaser.Scene {
     }
     // Zoom parallax: intro → 1, standing still → close-up, skate → wide. The planes react by depth.
     const p0 = alive[0];
-    if (!forced && p0) this.stillT = p0.onGround && Math.abs(p0.vel.x) < 20 ? this.stillT + dt : 0;
-    this.zoomM = easeZoom(this.zoomM, zoomTarget({ attract: !!forced, still: this.stillT, skate: !!(p0 && p0.powers.skate > 0) }), dt);
+    this.introT += dt;
+    const intro = !introOver(this.introT);
+    // The close-up intro finishes first (eases to x1); the standing-still close-up only counts after it.
+    if (!forced && p0) this.stillT = !intro && p0.onGround && Math.abs(p0.vel.x) < 20 ? this.stillT + dt : 0;
+    this.zoomM = easeZoom(this.zoomM, zoomTarget({ attract: !!forced, intro, still: this.stillT, skate: !!(p0 && p0.powers.skate > 0) }), dt);
     this.cam.setZoom(this.zDev * this.duoZoom * this.zoomM);
     const z = this.cam.zoom;
     const viewW = W / z, viewH = H / z;
@@ -548,7 +545,7 @@ export class GameScene extends Phaser.Scene {
     if (this.snapCam || !dt) { if (this.snapCam) { this.camC.x = f.cx; this.camC.y = f.cy; this.snapCam = false; } }
     else {
       this.camC.x += (f.cx - this.camC.x) * (1 - Math.exp(-dt * 7));
-      this.camC.y += (f.cy - this.camC.y) * (1 - Math.exp(-dt * 4));
+      this.camC.y += (f.cy - this.camC.y) * (1 - Math.exp(-dt * (p0 && p0.vel.y < -500 ? 10 : 4))); // keeps up with a spring launch
     }
     this.cam.centerOn(this.camC.x + this.fx.offset.x, this.camC.y + this.fx.offset.y);
     this.viewLeft = this.camC.x - viewW / 2;
@@ -567,7 +564,7 @@ export class GameScene extends Phaser.Scene {
     for (const it of this.powerItems) if (!it.taken) add(it.x, it.y + 30, 34, 60);
     if (this.lifeItem && !this.lifeItem.taken) add(this.lifeItem.x, this.lifeItem.y + 25, 28, 50);
     // Back-plane fit: world px of sky above the resting ground line vs the portrait reference.
-    const z0 = this.zDev * this.duoZoom, rest = (this.scale.height - this.band * this.app.dpr) / z0 - 70;
+    const z0 = this.zDev * this.duoZoom, rest = (this.scale.height - this.band * this.app.dpr) / z0 - GROUND_MARGIN;
     const fit = Math.min(1, rest / SKY_REF);
     this.parallax.update(dt, l, (GROUND_Y - t) * z, z, W, this.scale.height, this.zoomM, avoid, fit);
   }

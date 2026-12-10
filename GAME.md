@@ -1,6 +1,6 @@
 # GAME.md — Camille au parc
 
-Version **1.2.1** (2026-12-10, « profondeur comme la vidéo », passe d'art). Moteur : Phaser 3.90.0 (Arcade Physics), sans build.
+Version **1.2.2** (2026-12-10, correctifs du test QA de la v1.2.1 : tremplin, qualité auto, panneaux courts, troncs, cadrage). Moteur : Phaser 3.90.0 (Arcade Physics), sans build.
 
 ## Concept
 
@@ -27,24 +27,24 @@ La v1.1 (2 chemins, bouton Allée) est retirée : le jeu revient au gameplay de 
 | Plan (fond → avant) | Défilement | Réaction au zoom | Brume | Retiré en qualité |
 |---|---|---|---|---|
 | ciel en dégradé | 0 | — | — | — |
-| petits nuages (dérivent) | 0,03 | 3 % | — | 1 |
-| montagnes enneigées | 0,15 | 5 % | forte, bleu-gris | 2 |
-| banc de nuages (dérive) | 0,18 | 8 % | légère | 1 |
-| pics rocheux | 0,26 | 15 % | moyenne | 2 |
+| petits nuages (dérivent) | 0,03 | 3 % | — | palier 1 |
+| montagnes enneigées | 0,15 | 5 % | forte, bleu-gris | palier 2 |
+| banc de nuages (dérive) | 0,18 | 8 % | légère | palier 1 |
+| pics rocheux | 0,26 | 15 % | moyenne | palier 4 |
 | forêt lointaine de sapins | 0,4 | 30 % | sarcelle | — |
 | collines + arbres seuls | 0,6 | 45 % | légère sarcelle | — |
 | grands arbres ronds | 0,8 | 65 % | très légère | — |
 | buissons fleuris | 0,88 | 80 % | aucune | — |
 | sol + jeu | 1 | 100 % | — | — |
-| herbe d'avant-plan (courte, sous les pieds) | 1,2 | 110 % | — | 1 |
-| lianes du haut | 1,5 | 130 % | — | 1 |
+| herbe d'avant-plan (courte, sous les pieds) | 1,2 | 110 % | — | palier 4 |
+| lianes du haut | 1,5 | 130 % | — | palier 4 |
 | troncs pleine hauteur (~30 % de la largeur en portrait) | 2,0 | 150 % | — | jamais |
 
 - **Pixel art** : chaque plan est dessiné petit (1 texel = 2 px du monde), bords nets, filtrage NEAREST.
 - **Raccords invisibles** : profils périodiques et formes répétées de part et d'autre du bord ; vérifié par `tests/proof-v12.cjs` (l'écart entre la dernière et la première colonne reste dans la plage des écarts normaux entre colonnes voisines (≤ 99e centile)).
 - **Recyclage des morceaux** (`src/chunks.js`) : troncs et lianes sont posés sur une ligne sans fin (positions et variantes tirées d'une graine) ; seulement 3 troncs et 7 lianes existent et sont réutilisés dans les deux sens. Le nombre d'objets ne change jamais ; mémoire mesurée sur une longue course (voir État).
 - **Avant-plan qui ne gêne pas** : un tronc passe environ toutes les 2,5 s quand Camille court et reste ~1 s à l'écran. S'il passe devant Camille, une bête, un melon, un pouvoir ou la crème glacée, seule la bande du tronc à cette hauteur devient transparente (20 %, bords adoucis) en ~0,15 s ; les lianes font pareil si un de ces objets est sous elles. L'herbe d'avant-plan reste sous la ligne des pieds.
-- **Zoom parallaxe** — déclencheur choisi : *intro du niveau* (départ serré à ×1,45, recul doux jusqu'à ×1 en ~2,5 s), *Camille immobile plus de 0,8 s* (gros plan ×1,15), *skate* (recul ×0,92). Comme dans la vidéo, le ciel et les montagnes bougent à peine et les troncs changent le plus.
+- **Zoom parallaxe** — déclencheur choisi : *intro du niveau* (départ serré à ×1,45, recul doux jusqu'à ×1 pendant 2,2 s), *Camille immobile plus de 0,8 s* (gros plan ×1,15, seulement une fois l'intro finie), *skate* (recul ×0,92). Comme dans la vidéo, le ciel et les montagnes bougent à peine et les troncs changent le plus.
 - **Passe d'art v1.2.1** (même périmètre, aucune fonction nouvelle) :
   - feuillage dense : chaque touffe a une silhouette bosselée puis des centaines de petites feuilles de 1-2 px éclairées d'en haut à gauche (grands arbres, buissons, arbres des collines) ;
   - sapins à étages en deux rangées ;
@@ -54,7 +54,10 @@ La v1.1 (2 chemins, bouton Allée) est retirée : le jeu revient au gameplay de 
   - troncs : seule la bande qui couvre Camille, une bête ou un melon devient transparente (20 %, bords adoucis) ; le reste du tronc reste une silhouette sombre et pleine ;
   - tout est dessiné une seule fois dans des textures au début du niveau (~45 ms de plus au chargement du niveau sur la box), donc pas plus lent en jeu.
 - **Paysage** : les plans du fond rétrécissent un peu pour garder l'empilement montagnes → collines → arbres de la vidéo quand il y a moins de ciel.
-- **Qualité auto** : sous 45 fps deux fois 4 s de suite, la résolution baisse et les plans les plus lourds partent d'abord (nuages, banc de nuages, lianes, herbe d'avant-plan, puis montagnes et pics).
+- **Qualité auto** (v1.2.2, `src/quality.js`) : 6 paliers, un à la fois, le décor reste le plus longtemps possible. Mesure : 1 s de répit, puis fenêtres de 1,2 s ; deux fenêtres de suite sous 45 fps = un palier de plus (premier palier après ~3,4 s, puis un tous les ~3,4 s). Paliers : 0 tout (résolution ≤ 2) ; 1 sans petits nuages ni banc de nuages ; 2 sans montagnes lointaines ; 3 résolution ≤ 1,5 ; 4 sans pics rocheux, herbe d'avant-plan ni lianes ; 5 résolution 1. Les troncs restent à tous les paliers. « Légers » = palier 5.
+- **Tremplin** (v1.2.2) : plusieurs pas de physique tournent dans la même image à bas fps ; le corps peut déjà être posé (vitesse 0) quand le tremplin regarde. Le test regarde maintenant le trajet des pieds (`fellOnto` : descente de plus de 2 px depuis l'image précédente ou vitesse ≥ 60), pas seulement la vitesse. Preuve : `tests/proof-spring.cjs` (navigateur, 15/20/30/60 fps réglés) et `tests/v122.test.mjs`.
+- **Cadrage** (v1.2.2) : on montre ~340 px de monde en largeur (500 avant) et 460 en hauteur (560 avant) ; Camille passe de ~10 % à ~14,5 % de la hauteur de l'écran en portrait et ~19 % en paysage ; la bande de commandes est plus mince (portrait 150–195 px au lieu de 170–250) et le sol n'est qu'à 30 px du bord des commandes (70 avant) : la terre en bas est environ 25 % plus basse. La vidéo montre ~23 %.
+- **Panneaux en paysage court** (v1.2.2) : sous 440 px de haut, le Titre passe en 2 colonnes et les Réglages se resserrent ; rien ne défile jusqu'à 360 px de haut.
 
 ## Contrôles
 
@@ -96,11 +99,11 @@ Un pouvoir ramassé réapparaît après 12 s.
 
 Finir un niveau ouvre le suivant. Étoiles selon le temps.
 
-## État (v1.2.1)
+## État (v1.2.2)
 
 Fonctionne (testé en Chrome sans tête, 412x915 et 915x412) : 8 plans + ciel, troncs, lianes et herbe d'avant-plan sur une 3e caméra, fondu des troncs sur Camille, recyclage (nombre d'objets constant), zoom d'intro / immobile / skate, les 5 niveaux, pad 4 directions dans le bon sens, bouton Saut, clavier, écrasement d'oie, melons, fin de niveau, fantôme (format v3 ; anciennes clés v1/v2 effacées au démarrage), panneaux de fin et de réglages entiers en paysage, icône melon collée à son nombre, espaces fines en français, bouton plein écran, rotation, console propre.
 
-Corrigé : le tremplin et la bascule testent maintenant tout le trajet des pieds entre deux images (plus de tremplin raté à 14–30 fps) ; zone de la bascule élargie (±66 px, bande de 76 px au lieu de 56).
+Corrigé : le tremplin se déclenche aussi quand le corps s'est déjà posé dans l'image (10/10 à 15, 20, 30 et 60 fps dans le navigateur ; 2/10, 2/10, 7/10, 9/10 avant) ; le melon du ressort du niveau 4 se ramasse à 15 fps. Qualité auto : premier palier en ~3,4 s, six paliers. Intro du zoom terminée avant le gros plan immobile. Lignes d'1 px sur le ciel et les montagnes à résolution 1 (rangées de bord des plans laissées vides). Troncs plus sombres et moins saturés, fondu en 3 marches de chaque côté. Panneaux sans défilement jusqu'à 360 px de haut. Espaces fines dans index.html.
 
 Faible : l'art est dessiné en code ; plus proche de la vidéo depuis la v1.2.1, mais les nuages et les collines restent plus simples que l'art fait main de la vidéo. Rendu logiciel sans GPU sur la box chargée : ~19–20 fps, même vitesse que la v1.2.0 et environ 25 % plus lent que la v1.0 (pas un téléphone).
 

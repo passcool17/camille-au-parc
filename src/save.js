@@ -26,7 +26,7 @@ export function sanitize(raw) {
   if (raw.lang === 'en' || raw.lang === 'fr') d.lang = raw.lang;
   d.muted = !!raw.muted;
   if (['auto', 'high', 'light'].includes(raw.quality)) d.quality = raw.quality;
-  d.autoTier = Math.min(2, Math.max(0, raw.autoTier | 0));
+  d.autoTier = Math.min(5, Math.max(0, raw.autoTier | 0));
   if (raw.levels && typeof raw.levels === 'object') {
     for (let i = 1; i <= LEVEL_COUNT; i++) {
       const L = raw.levels[i];

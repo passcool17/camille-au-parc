@@ -7,7 +7,7 @@ const BASE = {
   sun: '#fff3b0', sunOn: false, cloud: '#f4f9ff', cloudShade: '#bcd8f2', snow: '#eef6ff',
   rock: '#6f5f56', rockLight: '#9c8b7c', rockDark: '#3e3430', soil: '#7a4a26',
   grass: '#4cc316', grassLight: '#8be04a', grassDark: '#2c8a1c',
-  trunk: '#6a3a22', trunkDark: '#3a1d10', trunkLight: '#8a5232', moss: '#3f7a2a', canopy: '#1d5228',
+  trunk: '#47302a', trunkDark: '#231612', trunkLight: '#5d4538', moss: '#3f7a2a', canopy: '#1d5228',
 };
 export const THEMES = [
   { ...BASE, name: 'morning', pine: '#4e8f7e', hazeTeal: '#7fbfba', skyTop: '#1d6fd8', skyMid: '#4f9eea', skyBot: '#a8d6f6', mtn: '#86afdc', mtnShade: '#6f97c8', haze: '#b4d6f4', hillFar: '#7fbf4e', hillNear: '#5aa83a', tree: ['#4f9a2c', '#93cc3a', '#1f5a26'], bush: '#5aaa2a', bushLight: '#a6d93a', bushDark: '#22602a', fog: 0.14 , grass: '#6ccc1e', grassLight: '#aee84e', grassDark: '#3a961a'},

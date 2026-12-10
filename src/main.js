@@ -7,6 +7,7 @@ import { createAudio } from './audio.js';
 import { createUI } from './ui.js';
 import { GameScene } from './game.js';
 import { controlBand } from './view.js';
+import { MAX_TIER, LIGHT_FROM, tierFor, dprFor } from './quality.js';
 
 purgeOldGhosts();
 const save = loadSave();
@@ -24,11 +25,11 @@ const app = {
   tier: 0,
 };
 
-function tier() { return save.quality === 'light' ? 2 : save.quality === 'high' ? 0 : save.autoTier; }
-function computeDpr() { return Math.min(window.devicePixelRatio || 1, [2, 1.5, 1][tier()]); }
+function tier() { return tierFor(save.quality, save.autoTier); }
+function computeDpr() { return dprFor(tier(), window.devicePixelRatio); }
 app.dpr = computeDpr();
 app.tier = tier();
-app.light = app.tier >= 2;
+app.light = app.tier >= LIGHT_FROM;
 
 const size = () => ({ w: Math.max(1, Math.round(window.innerWidth)), h: Math.max(1, Math.round(window.innerHeight)) });
 const s0 = size();
@@ -67,7 +68,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 app.applyQuality = () => {
   const was = app.tier;
   app.tier = tier();
-  app.light = app.tier >= 2;
+  app.light = app.tier >= LIGHT_FROM;
   resize();
   if (app.scene && app.tier !== was && app.scene.level) {
     const s = app.scene;
@@ -78,7 +79,7 @@ app.applyQuality = () => {
   }
 };
 app.lighten = (fps) => {
-  if (save.quality !== 'auto' || save.autoTier >= 2) return;
+  if (save.quality !== 'auto' || save.autoTier >= MAX_TIER) return;
   save.autoTier++;
   writeSave(save);
   app.lastLighten = { fps, tier: save.autoTier };

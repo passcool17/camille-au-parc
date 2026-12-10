@@ -28,12 +28,15 @@ test('zoom parallax: far planes barely change, near planes follow, foreground ov
   assert.ok(base(far) > 0);
 });
 
-test('auto-lightening drops far/heavy planes first, keeps hills, trees, bushes and trunks', () => {
+test('auto-lightening steps down one plane group at a time, far ones first, trunks never', () => {
   const names = (t) => LAYERS.filter((L) => kept(L, t)).map((L) => L.key);
   assert.equal(names(0).length, LAYERS.length);
-  assert.ok(!names(1).includes('cloudBank') && names(1).includes('mtnFar'));
-  assert.deepEqual(names(2), ['pines', 'hills', 'trees', 'bushes']);
-  assert.ok(kept(FRONT.trunks, 2) && !kept(FRONT.vines, 1) && !kept(FRONT.grass, 1));
+  assert.deepEqual(names(1), ['mtnFar', 'peaks', 'pines', 'hills', 'trees', 'bushes']); // sky clouds + cloud bank first
+  assert.deepEqual(names(2), ['peaks', 'pines', 'hills', 'trees', 'bushes']);           // then the far mountains
+  assert.deepEqual(names(4), ['pines', 'hills', 'trees', 'bushes']);                     // then peaks, grass, vines
+  assert.ok(kept(FRONT.grass, 3) && kept(FRONT.vines, 3) && !kept(FRONT.grass, 4) && !kept(FRONT.vines, 4));
+  for (let t = 0; t <= 5; t++) assert.ok(kept(FRONT.trunks, t));
+  for (let t = 1; t <= 5; t++) assert.ok(names(t).length <= names(t - 1).length);
 });
 
 test('chunk pool: fixed slots, every chunk in view shown, gaps in range, no thrash, same chunk comes back', () => {
@@ -64,6 +67,7 @@ test('chunk pool: fixed slots, every chunk in view shown, gaps in range, no thra
 
 test('zoom trigger: intro eases out, still close-up, skate wide', () => {
   assert.equal(zoomTarget({ still: 0 }), 1);
+  assert.equal(zoomTarget({ intro: true, still: 5 }), 1, 'intro first, still zoom later');
   assert.equal(zoomTarget({ still: 1 }), ZOOM.still);
   assert.equal(zoomTarget({ skate: true, still: 5 }), ZOOM.skate);
   assert.equal(zoomTarget({ attract: true, skate: true }), 1);
@@ -97,6 +101,6 @@ test('fr: narrow no-break space before : ! ? ; (never a plain space)', () => {
 
 test('sw caches v1.2 and every module the game imports', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cap-1\.2\.1/);
+  assert.match(sw, /cap-1\.2\.2/);
   for (const f of ['src/chunks.js', 'src/zoom.js', 'src/world/sweep.js']) assert.ok(sw.includes(f), f);
 });

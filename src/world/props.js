@@ -1,6 +1,6 @@
 // Playground props: swing, seesaw, skate ramp, trampoline.
 import { PHYS } from '../config.js';
-import { sweptBand } from './sweep.js';
+import { sweptBand, fellOnto } from './sweep.js';
 
 export class Swing {
   constructor(scene, x, gy) {
@@ -118,7 +118,7 @@ export class Spring {
   }
   update(dt, players, events) {
     for (const p of players) {
-      if (p.dead || p.swing || p.vel.y < 60) continue;
+      if (p.dead || p.swing || !fellOnto(p.prevFeet, p.y, p.vel.y)) continue;
       if (Math.abs(p.x - this.x) < 70 && sweptBand(p.prevFeet, p.y, this.gy - 56, this.gy + 4)) {
         p.launch(null, -1500, 0.05);
         events.push({ type: 'spring', p });

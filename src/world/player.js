@@ -39,6 +39,7 @@ export class Player {
     this.swing = null;
     this.swingCool = 0;
     this.wasGround = true;
+    this.prevFeet = y; // teleport: no fake fall through a spring/seesaw band
     this.jumpHeldPrev = false;
     this.cutDone = false;
     this.powers = { skate: 0, acorn: 0, clover: 0, feather: 0 };

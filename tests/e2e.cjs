@@ -239,8 +239,66 @@ async function run(size) {
   await b.close();
 }
 
+
+// v1.2.2 checks: short landscape panels fit, intro zoom settles before the still zoom, Camille's size, thin dirt, index.html spaces.
+async function v122() {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader'] });
+  const html = await (await fetch(url)).text();
+  check('index.html: no regular space before : ! ? ;', !/[^\s>] [:!?;](?=[\s"<])/.test(html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '')));
+  for (const [w, h] of [[915, 412], [844, 390], [740, 360], [667, 375], [640, 360]]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    const p = await ctx.newPage();
+    await p.goto(url, { waitUntil: 'load' });
+    await p.waitForFunction(() => window.__game && window.__game.ui && window.__game.scene && window.__game.scene.level, null, { timeout: 20000 });
+    await sleep(500);
+    const bad = await p.evaluate(() => ['sTitle', 'sLevels', 'sSettings', 'sPause', 'sDone', 'sOver'].map((id) => {
+      window.__game.ui.show(id);
+      const el = document.getElementById(id), pn = el.querySelector('.panel'), r = pn.getBoundingClientRect();
+      return { id, over: pn.scrollHeight - pn.clientHeight, top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight };
+    }).filter((x) => x.over > 1 || x.top < 0 || x.bottom > x.vh));
+    check(`${w}x${h} panels fit without scrolling`, bad.length === 0, JSON.stringify(bad));
+    await ctx.close();
+  }
+  for (const [w, h, minPct] of [[412, 915, 13], [915, 412, 17]]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    const p = await ctx.newPage();
+    await p.goto(url, { waitUntil: 'load' });
+    await p.waitForFunction(() => window.__game && window.__game.ui && window.__game.scene && window.__game.scene.level, null, { timeout: 20000 });
+    await sleep(400);
+    await p.evaluate(() => window.__game.ui.start(1));
+    await sleep(300);
+    const zs = [];
+    for (let i = 0; i < 30; i++) {
+      const q = await p.evaluate(() => { const sc = window.__game.scene; return { t: sc.introT, m: sc.zoomM, still: sc.stillT }; });
+      zs.push(q); if (q.t > 4.2) break; await sleep(250);
+    }
+    const atIntroEnd = zs.filter((q) => q.t >= 2.2 && q.t < 2.6).pop();
+    const early = zs.filter((q) => q.t > 0.3 && q.t < 1.5);
+    const last = zs[zs.length - 1];
+    check(`${w}x${h} intro zoom eases down to ~x1 before the still zoom starts`, early.every((q) => q.m > 1.03 && q.still === 0) && (!atIntroEnd || atIntroEnd.m < 1.03) && last.m > 1.04, JSON.stringify({ early: early.map((q) => +q.m.toFixed(2)), end: atIntroEnd && +atIntroEnd.m.toFixed(2), last }));
+    await p.evaluate(() => { window.__game.scene.stillT = 0; window.__game.scene.zoomM = 1; window.__game.scene.introT = 99; });
+    await sleep(100);
+    // Camille's visible height (opaque rows of her frame) and the dirt below the ground line, as % of the screen height
+    const m = await p.evaluate(() => {
+      const sc = window.__game.scene, pl = sc.players[0], f = sc.textures.getFrame('atlas', 'camille/idle-1');
+      const cv = document.createElement('canvas'); cv.width = f.width; cv.height = f.height;
+      const c = cv.getContext('2d'); c.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.width, f.height);
+      const d = c.getImageData(0, 0, f.width, f.height).data; let top = f.height, bot = 0;
+      for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (d[(y * f.width + x) * 4 + 3] > 40) { top = Math.min(top, y); bot = Math.max(bot, y); }
+      const k = (bot - top + 1) / f.height, z = sc.zDev * sc.zoomM / sc.app.dpr;
+      const groundCss = (640 - sc.viewTop) * sc.cam.zoom / sc.app.dpr;
+      return { pct: +(100 * pl.sprite.displayHeight * k * z / sc.zDev * sc.zDev / innerHeight).toFixed(1), dirtPct: +(100 * (innerHeight - groundCss) / innerHeight).toFixed(1), z: +z.toFixed(2) };
+    });
+    check(`${w}x${h} Camille >= ${minPct}% of the screen height`, m.pct >= minPct, JSON.stringify(m));
+    console.log(`INFO ${w}x${h} Camille ${m.pct}% of screen height; ground line to bottom ${m.dirtPct}%`);
+    await ctx.close();
+  }
+  await b.close();
+}
+
 (async () => {
   for (const size of (process.env.SIZES || '412x915,915x412').split(',')) await run(size);
+  await v122();
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} passed`);
   process.exit(failed.length ? 1 : 0);

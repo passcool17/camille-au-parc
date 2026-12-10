@@ -38,7 +38,7 @@ node tests/proof-v12.cjs <url> [secondes]    # raccords des textures + mémoire 
 - `src/world/` : joueuse, ennemis, balançoire / bascule / rampe / tremplin
 - `src/textures.js` : décor pixel art dessiné en code (brume selon la distance)
 - `src/background.js` : parallaxe (8 plans derrière, avant-plan sur une 3e caméra, fondu près du jeu)
-- `src/chunks.js` : recyclage des troncs et lianes ; `src/zoom.js` : zoom parallaxe ; `src/world/sweep.js` : test de passage des pieds
+- `src/chunks.js` : recyclage des troncs et lianes ; `src/quality.js` : qualité auto en 6 paliers ; `src/zoom.js` : zoom parallaxe ; `src/world/sweep.js` : test de passage des pieds
 - `src/input.js` : clavier, manette, pad partagé (`vendor/touch-controls/`)
 - `sw.js` : service worker (cache versionné)
 

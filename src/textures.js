@@ -166,10 +166,13 @@ export const TEXEL = 2;
 const PW = 512;
 export const TRUNK_W = 64; // texels: ~30% of the portrait view, like the video's trunks
 
-function pixTex(scene, key, w, h, draw, crisp = true) {
+// pad: parallax planes repeat vertically (TileSprite). At dpr 1 the first screen row of a plane can sample the wrapped
+// last texel row (a 1 px line along the plane's top edge), so those planes keep their first and last texel row clear.
+function pixTex(scene, key, w, h, draw, crisp = true, pad = false) {
   canvasTex(scene, key, w, h, (c) => {
     c.imageSmoothingEnabled = false;
     draw(c, w, h);
+    if (pad) { c.clearRect(0, 0, w, 1); c.clearRect(0, h - 1, w, 1); }
     if (!crisp) return;
     const d = c.getImageData(0, 0, w, h), a = d.data;
     for (let i = 3; i < a.length; i += 4) a[i] = a[i] > 110 ? 255 : 0;
@@ -307,7 +310,7 @@ export function makeThemeTextures(scene, th, seed) {
         c.fillRect(xx - 24 * s, y - 4, 48 * s, 4);
       });
     }
-  });
+  }, true, true);
   // P2 far snowy mountains: two ranges of jagged peaks with volume (lit / shaded faces, snow caps), heavy haze.
   r = rng(seed * 11 + 3);
   pixTex(scene, 'mtnFar', PW, 256, (c, w, h) => {
@@ -320,14 +323,14 @@ export function makeThemeTextures(scene, th, seed) {
       }
     }
     haze(c, w, h, mixHex(th.haze, '#ffffff', 0.1), 0.3 + th.fog);
-  });
+  }, true, true);
   // P3 cloud bank rolling between the mountains and the peaks.
   r = rng(seed * 13 + 5);
   pixTex(scene, 'cloudBank', PW, 64, (c, w, h) => {
     c.fillStyle = th.cloudShade; c.fillRect(0, h - 18, w, 18);
     for (let i = 0; i < 40; i++) { const x = (i / 40) * w + r() * 6, rr = 9 + r() * 12; wrap(w, x, (xx) => { c.fillStyle = th.cloudShade; blob(c, xx, h - 16, rr + 2); c.fillStyle = th.cloud; blob(c, xx - 2, h - 20, rr); c.fillStyle = '#ffffff'; blob(c, xx - 4, h - 23, rr * 0.45); }); }
     haze(c, w, h, hz, 0.1 + th.fog * 0.5);
-  });
+  }, true, true);
   // P4 dramatic rock cliff + a rocky peak per tile, medium haze.
   r = rng(seed * 17 + 7);
   pixTex(scene, 'peaks', PW * 2, 256, (c, w, h) => { // 1024 wide: the crag shows once per ~2 screens
@@ -336,7 +339,7 @@ export function makeThemeTextures(scene, th, seed) {
     for (const f of [0.4, 0.72]) { const px = cx + w * (f + r() * 0.1), s2 = (r() * 1e9) | 0, ph = 100 + r() * 50;
     wrap(w, px, (xx) => mountain(c, xx, ph, 60, h, { lit: th.rockLight, shade: th.rock, snow: th.rockLight, snowShade: th.rock, dark: th.rockDark }, rng(s2))); }
     haze(c, w, h, hz, 0.1 + th.fog * 0.5);
-  });
+  }, true, true);
   // P5 rolling hills: lit rims, dithered slopes, lone round trees, light haze.
   r = rng(seed * 19 + 9);
   const hb = profile(r, PW, 6, 1), hf = profile(r, PW, 8, 1);
@@ -351,7 +354,7 @@ export function makeThemeTextures(scene, th, seed) {
       wrap(w, x, (xx) => { c.fillStyle = '#4a3326'; c.fillRect(xx - 1, y - 2, 3, 8); leafClump(c, xx, y - rr * 0.9, rr, th.tree, s2); });
     }
     haze(c, w, h, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.14 + th.fog * 0.4);
-  });
+  }, true, true);
   // P6 far pine forest band (behind the hills): two rows of tiered conifers, teal haze.
   r = rng(seed * 47 + 31);
   const pp = profile(r, PW, 9, 1);
@@ -366,7 +369,7 @@ export function makeThemeTextures(scene, th, seed) {
       }
     }
     haze(c, w, H, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.3 + th.fog * 0.5);
-  });
+  }, true, true);
   // P8 big close trees: layered crowns of dense leaves on branching trunks.
   r = rng(seed * 23 + 11);
   pixTex(scene, 'trees', PW, 256, (c, w, h) => {
@@ -385,7 +388,7 @@ export function makeThemeTextures(scene, th, seed) {
       });
     }
     haze(c, w, h, mixHex(th.hazeTeal, th.hazeTeal, 0), 0.04 + th.fog * 0.12);
-  });
+  }, true, true);
   // P7 big bright bushes with flowers, right behind the play line (no haze, full contrast).
   r = rng(seed * 29 + 13);
   pixTex(scene, 'bushes', PW, 128, (c, w, h) => {
@@ -395,7 +398,7 @@ export function makeThemeTextures(scene, th, seed) {
       wrap(w, x, (xx) => leafClump(c, xx, h - rr * 0.75, rr, [th.bush, th.bushLight, th.bushDark], s2));
     }
     for (let i = 0; i < 26; i++) { const x = r() * w, y = h - 6 - r() * 22, col = ['#ff5a5a', '#ffd84a', '#5aa8ff', '#ffffff'][(r() * 4) | 0]; wrap(w, x, (xx) => { c.fillStyle = col; c.fillRect(xx, y, 2, 2); c.fillStyle = '#fff3b0'; c.fillRect(xx, y, 1, 1); }); }
-  });
+  }, true, true);
   // World ground (play plane): bright grass with blades, dark rim, brown dirt with stones and roots.
   r = rng(seed * 31 + 17);
   pixTex(scene, 'groundTile', 128, 512, (c, w, h) => {

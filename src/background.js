@@ -11,7 +11,7 @@ export const LAYERS = [ // back to front; f values from the video (GAME.md): 0, 
   { key: 'skyClouds', f: 0.03, react: 0.03, sky: true, drift: 3, drop: 1 },
   { key: 'mtnFar', f: 0.15, react: 0.05, vf: 0.15, lift: 188, drop: 2 },
   { key: 'cloudBank', f: 0.18, react: 0.08, vf: 0.2, lift: 330, drift: 5, drop: 1 },
-  { key: 'peaks', f: 0.26, react: 0.15, vf: 0.35, lift: 110, drop: 2 },
+  { key: 'peaks', f: 0.26, react: 0.15, vf: 0.35, lift: 110, drop: 4 },
   { key: 'pines', f: 0.4, react: 0.3, vf: 0.5, lift: 124 },
   { key: 'hills', f: 0.6, react: 0.45, vf: 0.7, lift: -142 },
   { key: 'trees', f: 0.8, react: 0.65, vf: 0.95, lift: -170 },
@@ -19,9 +19,9 @@ export const LAYERS = [ // back to front; f values from the video (GAME.md): 0, 
 ];
 // Foreground: faster than the world; on zoom-out it shrinks the most (react > 1).
 export const FRONT = {
-  grass: { key: 'fgGrass', f: 1.2, react: 1.1, drop: 1 },
+  grass: { key: 'fgGrass', f: 1.2, react: 1.1, drop: 4 },
   trunks: { f: 2.0, react: 1.5, n: 3, gap: [1300, 2000] }, // run 330 px/s → one trunk every ~2-3 s, ~1 s on screen
-  vines: { f: 1.5, react: 1.3, n: 7, gap: [360, 620], drop: 1 },
+  vines: { f: 1.5, react: 1.3, n: 7, gap: [360, 620], drop: 4 },
 };
 
 /** Texture scale (device px per texel) when the world zoom is z and the zoom multiplier is m. */
@@ -29,6 +29,8 @@ export function layerScale(L, z, m = 1) { return (z / m) * (1 + (m - 1) * L.reac
 export const kept = (L, tier) => !(L.drop !== undefined && tier >= L.drop);
 
 const FADE = 0.2;
+const SEGS = 9; // trunk strips: solid, 3 soft-edge steps, window, 3 soft-edge steps, solid
+const EDGE = [0.85, 0.5, 0.15]; // share of the way back to solid, top edge going in
 const overlaps = (x0, x1, rects, y1 = Infinity) => rects.some((r) => r.x1 > x0 && r.x0 < x1 && r.y0 < y1);
 
 export class Parallax {
@@ -56,10 +58,10 @@ export class Parallax {
     this.grass = kept(G, tier) ? { L: G, ts: add(s.add.tileSprite(0, 0, 16, 16, G.key).setOrigin(0, 0).setDepth(210), fg) } : null;
     const T = FRONT.trunks, th = s.textures.get('trunk').getSourceImage().height;
     this.trunkPool = new ChunkPool(T.n, T.gap[0], T.gap[1], 2, seed * 3 + 1);
-    // Each trunk = 5 stacked strips (solid / soft edge / see-through window / soft edge / solid): only the
+    // Each trunk = 9 stacked strips (solid / 3 soft-edge steps / see-through window / 3 steps / solid): only the
     // part that covers Camille, a critter or a melon fades; the rest stays a solid dark silhouette.
     this.trunks = this.trunkPool.items.map(() => {
-      const segs = [0, 1, 2, 3, 4].map(() => add(s.add.tileSprite(0, 0, TRUNK_W, th, 'trunk').setOrigin(0.5, 0).setDepth(220), fg));
+      const segs = Array.from({ length: SEGS }, () => 0).map(() => add(s.add.tileSprite(0, 0, TRUNK_W, th, 'trunk').setOrigin(0.5, 0).setDepth(220), fg));
       return { segs, trunk: segs[0], crown: add(s.add.image(0, 0, 'vines').setOrigin(0.5, 0.12).setDepth(221), fg), a: 1, y0: 0, y1: 0 };
     });
     const V = FRONT.vines;
@@ -106,9 +108,11 @@ export class Parallax {
       if (hit) { it.y0 = Math.max(0, Math.floor(y0 - 18)); it.y1 = Math.min(H, Math.ceil(y1 + 18)); }
       it.a += ((hit ? FADE : 1) - it.a) * k;
       if (it.a > 0.99) { it.y0 = 0; it.y1 = 0; }
-      const e = Math.round(10 * sc), open = it.y1 > it.y0;
-      const cuts = open ? [0, Math.max(0, it.y0 - e), it.y0, it.y1, Math.min(H, it.y1 + e), H + sc] : [0, 0, 0, 0, 0, H + sc];
-      const alphas = [1, (1 + it.a) / 2, it.a, (1 + it.a) / 2, 1];
+      const e = Math.max(1, Math.round(6 * sc)), open = it.y1 > it.y0;
+      const c = (v) => Math.max(0, Math.min(H, v));
+      const cuts = open ? [0, c(it.y0 - 3 * e), c(it.y0 - 2 * e), c(it.y0 - e), it.y0, it.y1, c(it.y1 + e), c(it.y1 + 2 * e), c(it.y1 + 3 * e), H + sc] : [0, 0, 0, 0, 0, 0, 0, 0, 0, H + sc];
+      const ed = EDGE.map((t) => it.a + (1 - it.a) * t);
+      const alphas = [1, ed[0], ed[1], ed[2], it.a, ed[2], ed[1], ed[0], 1];
       it.segs.forEach((seg, i) => {
         const ya = cuts[i], yb = Math.max(ya, cuts[i + 1]), hh = (yb - ya) / sc;
         seg.setVisible(hh >= 0.5).setScale(sc).setPosition(x, ya).setFlipX(item.v === 1).setAlpha(alphas[i]);
