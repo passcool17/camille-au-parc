@@ -105,7 +105,9 @@ Fonctionne (testé en Chrome sans tête, 412x915 et 915x412) : 8 plans + ciel, t
 
 Corrigé : le tremplin se déclenche aussi quand le corps s'est déjà posé dans l'image (10/10 à 15, 20, 30 et 60 fps dans le navigateur ; 2/10, 2/10, 7/10, 9/10 avant) ; le melon du ressort du niveau 4 se ramasse à 15 fps. Qualité auto : premier palier en ~3,4 s, six paliers. Intro du zoom terminée avant le gros plan immobile. Lignes d'1 px sur le ciel et les montagnes à résolution 1 (rangées de bord des plans laissées vides). Troncs plus sombres et moins saturés, fondu en 3 marches de chaque côté. Panneaux sans défilement jusqu'à 360 px de haut. Espaces fines dans index.html.
 
-Faible : l'art est dessiné en code ; plus proche de la vidéo depuis la v1.2.1, mais les nuages et les collines restent plus simples que l'art fait main de la vidéo. Rendu logiciel sans GPU sur la box chargée : ~19–20 fps, même vitesse que la v1.2.0 et environ 25 % plus lent que la v1.0 (pas un téléphone).
+Preuves v1.2.2 (sur la version en ligne) : tremplin 20/20 à 15, 20, 30 et 60 fps et melon du ressort du niveau 4 ramassé 10/10 à 15 fps (`tests/proof-spring.cjs`) ; qualité auto : premier palier à ~3,5 s, puis un tous les ~3,5 s (`tests/proof-quality.cjs`) ; e2e 82/82 ; raccords et mémoire (`tests/proof-v12.cjs`).
+
+Faible : Camille fait ~14,5 % (portrait) et ~19 % (paysage) de la hauteur contre ~23 % dans la vidéo ; la fenêtre de transparence du tronc se voit encore un peu ; l'art est dessiné en code ; plus proche de la vidéo depuis la v1.2.1, mais les nuages et les collines restent plus simples que l'art fait main de la vidéo. Rendu logiciel sans GPU sur la box chargée : ~19–20 fps, même vitesse que la v1.2.0 et environ 25 % plus lent que la v1.0 (pas un téléphone).
 
 Pas testé : vrai Galaxy S20 FE (fps réels), son à l'oreille, mode hors ligne, installation PWA, manette réelle, plein écran réel sur Android.
 
