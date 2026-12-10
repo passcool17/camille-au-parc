@@ -1,17 +1,17 @@
-// Ghost run: samples at RATE Hz, each sample = [x, y, frame, flags]. Stored as base64 Int16.
+// Ghost run: samples at RATE Hz, each sample = [x, y, frame, flip, lane*100]. Stored as base64 Int16.
 export const RATE = 15;
-const STRIDE = 4;
+export const STRIDE = 5;
 
 export function createRecorder() {
   const buf = [];
   let acc = 0;
   return {
-    push(dt, x, y, frame, flip) {
+    push(dt, x, y, frame, flip, laneT = 0) {
       acc += dt;
       if (buf.length && acc < 1 / RATE) return;
       acc = buf.length ? acc - 1 / RATE : 0;
       if (acc > 1 / RATE) acc = 0; // long stall: don't spray samples
-      buf.push(Math.round(x), Math.round(y), frame | 0, flip ? 1 : 0);
+      buf.push(Math.round(x), Math.round(y), frame | 0, flip ? 1 : 0, Math.round(laneT * 100));
     },
     get length() { return buf.length / STRIDE; },
     encode() { return encode(buf); },
@@ -50,6 +50,7 @@ export function sampleAt(data, t) {
     y: data[a + 1] + (data[b + 1] - data[a + 1]) * k,
     frame: data[a + 2],
     flip: data[a + 3] === 1,
+    lane: (data[a + 4] + (data[b + 4] - data[a + 4]) * k) / 100,
   };
 }
 export function duration(data) { return data ? (data.length / STRIDE - 1) / RATE : 0; }

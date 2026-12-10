@@ -130,7 +130,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .jump-btn { position: absolute; pointer-events: auto; right: calc(22px + var(--safe-r)); bottom: calc(50% - 56px); width: 112px; height: 112px; border-radius: 50%; border: 3px solid var(--ink); background: var(--melon); box-shadow: 0 6px 0 var(--ink); display: grid; place-items: center; touch-action: none; }
 .jump-btn svg { width: 50px; height: 50px; fill: #fff; }
 .jump-btn.down { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); background: #f05267; }
+/* Lane switch: smaller than Jump, just left of it. The lit bar = the path Camille is on. */
+.lane-btn { position: absolute; pointer-events: auto; right: calc(22px + 112px + 16px + var(--safe-r)); bottom: calc(50% - 20px); width: 76px; height: 76px; border-radius: 50%; border: 3px solid var(--ink); background: var(--cream); box-shadow: 0 5px 0 var(--ink); display: grid; place-items: center; align-content: center; gap: 0; touch-action: none; color: var(--ink); padding: 0; }
+.lane-btn svg { width: 36px; height: 36px; }
+.lane-btn span { font-size: 11px; font-weight: 900; line-height: 1; letter-spacing: .02em; margin-top: 1px; }
+.lane-btn rect { fill: rgba(29,43,34,.22); transition: fill .15s; }
+.lane-btn .ln-arrow { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.lane-btn:not(.back) .ln-front, .lane-btn.back .ln-back { fill: var(--leaf, #58c46a); }
+.lane-btn.down { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
 @media (orientation: landscape) {
+  .lane-btn { width: 68px; height: 68px; right: calc(22px + 100px + 14px + var(--safe-r)); bottom: calc(26px + var(--safe-b)); }
+  .lane-btn svg { width: 32px; height: 32px; }
   #touch .touch-pad { width: 120px; height: 120px; bottom: calc(10px + var(--safe-b)); }
   .jump-btn { width: 100px; height: 100px; bottom: calc(12px + var(--safe-b)); }
 }

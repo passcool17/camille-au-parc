@@ -73,6 +73,34 @@ for (const L of LEVELS) {
     assert.ok(L.goal < L.width - 100 && L.melons.length >= 8);
   });
 }
+for (const L of LEVELS) {
+  test(`level ${L.id}: back lane content is readable and fair`, () => {
+    const B = L.back;
+    assert.ok(B && B.melons.length >= 2, `L${L.id} has back-lane melons`);
+    const S = surfaces(L);
+    for (const [mx, my] of B.melons) {
+      assert.ok(S.some((s) => mx >= s.x - H_REACH && mx <= s.x + s.w + H_REACH && s.y - my >= -10 && s.y - my <= HEAD_REACH), `L${L.id} back melon ${mx},${my} unreachable`);
+      assert.ok(groundAt(L, mx) != null, `L${L.id} back melon ${mx} over a pit`);
+      for (const [fx, fy] of L.melons) assert.ok(Math.abs(fx - mx) > 40 || Math.abs(fy - my) > 60, `L${L.id} back melon ${mx} hides behind front melon ${fx}`);
+      // Not parked on a playground prop (props pull Camille to the front path).
+      for (const px of [...L.swings, ...L.seesaws, ...L.ramps.map((r) => r[0] + 75), ...L.springs.map((r) => r[0])]) assert.ok(Math.abs(px - mx) > 150, `L${L.id} back melon ${mx} on a prop at ${px}`);
+    }
+    for (const [type, x, minX, maxX] of B.enemies) {
+      assert.ok(type !== 'bee' && minX < maxX && x >= minX && x <= maxX, `L${L.id} back ${type}@${x}`);
+      const gy = groundAt(L, x);
+      for (let px = minX; px <= maxX; px += 20) assert.equal(groundAt(L, px), gy, `L${L.id} back ${type} leaves flat ground at ${px}`);
+    }
+  });
+}
+// Lanes only matter if each lane sometimes has the safe way: somewhere a front hedgehog has a clear back path.
+test('lanes: at least 3 levels offer a back-path dodge around a front hedgehog', () => {
+  let n = 0;
+  for (const L of LEVELS) {
+    const hh = L.enemies.filter((e) => e[0] === 'hedgehog');
+    if (hh.some(([, , a, b]) => !L.back.enemies.some(([, , c, d]) => c < b && d > a))) n++;
+  }
+  assert.ok(n >= 3, `only ${n}`);
+});
 test('difficulty rises: levels get longer and denser', () => {
   for (let i = 1; i < LEVELS.length; i++) assert.ok(LEVELS[i].width >= LEVELS[i - 1].width);
   assert.ok(LEVELS[4].enemies.length > LEVELS[0].enemies.length);

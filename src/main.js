@@ -67,7 +67,7 @@ app.applyQuality = () => {
   resize();
   if (app.scene && app.light !== wasLight && app.scene.level) {
     const s = app.scene;
-    s.cam.ignore(s.parallax.build(app.light));
+    s.buildParallax(app.light);
     s.fx.light = app.light;
     s.fx.ambientLeaves([0x8fd07a, 0x6cc05a], !app.light);
     if (s.fx.leaves) s.worldObj(s.fx.leaves);
@@ -87,6 +87,7 @@ window.addEventListener('pointerdown', gesture, { once: false, passive: true });
 app.controls = createControls({
   padEl: document.getElementById('joyL'),
   jumpEl: document.getElementById('bJump'),
+  laneEl: document.getElementById('bLane'),
   onGesture: gesture,
   isPlaying: () => app.ui && !app.ui.screen,
 });

@@ -1,5 +1,5 @@
 // Main gameplay scene. The DOM UI (ui.js) drives it through game.events.
-import { GROUND_Y, KILL_Y, DIFF, POWERS, SCORE, PLAYER, PHYS } from './config.js';
+import { GROUND_Y, KILL_Y, DIFF, POWERS, SCORE, PLAYER, PHYS, LANE, laneLook, laneDepth } from './config.js';
 import { LEVELS, THEMES, groundAt } from './levels.js';
 import { makeStaticTextures, makeThemeTextures } from './textures.js';
 import { Parallax } from './background.js';
@@ -27,6 +27,10 @@ export class GameScene extends Phaser.Scene {
     list.unshift(this.bgCam);
     this.cam = this.cameras.main;
     this.cam.transparent = true;
+    // Foreground strip camera: added last, so it draws over the world.
+    this.fgCam = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, 'fg');
+    this.fgObjs = new Set();
+    this.skateZoom = 1;
     this.parallax = new Parallax(this);
     this.fx = new Fx(this);
     this.popups = [];
@@ -61,11 +65,35 @@ export class GameScene extends Phaser.Scene {
     this.zDev = this.zoomCss * dpr;
     this.cam.setSize(W, H);
     this.bgCam.setSize(W, H);
+    this.fgCam.setSize(W, H);
     this.cam.setZoom(this.zDev * (this.duoZoom || 1));
     this.snapCam = true;
   }
 
-  worldObj(o) { if (o) this.bgCam.ignore(o); return o; }
+  worldObj(o) { if (o) { this.bgCam.ignore(o); this.fgCam.ignore(o); } return o; }
+
+  /** Build parallax layers and route them: back layers -> bgCam only, foreground strip -> fgCam only. */
+  buildParallax(light) {
+    const { bg, fg } = this.parallax.build(light);
+    this.cam.ignore(bg); this.fgCam.ignore(bg);
+    this.cam.ignore(fg); this.bgCam.ignore(fg);
+    this.fgObjs = new Set(fg);
+    this.syncCams();
+  }
+  /** Safety net: anything not routed yet is world -> hide it from the fg camera (never drawn twice). */
+  syncCams() {
+    const fgBit = this.fgCam.id, bgBit = this.bgCam.id;
+    for (const o of this.children.list) {
+      if (this.fgObjs.has(o)) continue;
+      if (!(o.cameraFilter & fgBit)) this.fgCam.ignore(o);
+      if (!(o.cameraFilter & bgBit) && !(o.cameraFilter & this.cam.id)) this.bgCam.ignore(o);
+    }
+  }
+  /** Solo: things in the other lane than Camille fade a bit, so your own path reads first. */
+  laneFade(lane) {
+    const f = this.laneFocus;
+    return f == null ? 1 : 1 - LANE.otherFade * Math.abs(lane - f);
+  }
   track(o) { this.levelObjs.push(o); return this.worldObj(o); }
 
   groundAt(x) { return this.level ? groundAt(this.level, x) : GROUND_Y; }
@@ -109,8 +137,7 @@ export class GameScene extends Phaser.Scene {
     const th = THEMES[L.theme];
     makeThemeTextures(this, th, L.id);
     const light = this.app.light;
-    const bgObjs = this.parallax.build(light);
-    this.cam.ignore(bgObjs);
+    this.buildParallax(light);
     this.fx.light = light;
     this.fx.ambientLeaves(L.theme === 3 ? [0xd9532c, 0xf08a24, 0xe8b93a] : [0x8fd07a, 0x6cc05a, 0xffd6e8], !light);
     if (this.fx.leaves) this.worldObj(this.fx.leaves);
@@ -123,30 +150,41 @@ export class GameScene extends Phaser.Scene {
       this.solids.add(ts);
       // grass lips at pit edges
       for (const ex of [x, x + w]) this.track(this.add.ellipse(ex, y + 10, 26, 22, Phaser.Display.Color.HexStringToColor(th.grass).color).setDepth(13));
+      // Back path strip (lane 1): its upper part is where back-lane feet are drawn.
+      const bp = this.track(this.add.tileSprite(x, y - LANE.dy - 10, w, 64, 'backPath').setOrigin(0, 0).setDepth(6));
+      bp.tilePositionX = x;
     }
     // Left edge: decorative ground + a hedge wall so the camera can keep Camille off the pad.
     const lead = this.track(this.add.tileSprite(-1400, GROUND_Y, 1400, 700, 'groundTile').setOrigin(0, 0).setDepth(12));
     lead.tilePositionX = -1400;
+    this.track(this.add.tileSprite(-1400, GROUND_Y - LANE.dy - 10, 1400, 64, 'backPath').setOrigin(0, 0).setDepth(6));
     const wall = this.track(this.add.zone(-30, GROUND_Y - 600, 60, 1400));
     this.solids.add(wall);
     for (let i = 0; i < 4; i++) this.track(this.add.image(-60 - i * 50, GROUND_Y + 8, 'bigTree').setOrigin(0.5, 1).setScale(0.55 + i * 0.12).setDepth(4 - i * 0.1).setTint(0xdfe9d8));
     for (const [x, y, w] of L.plats) {
       const ts = this.track(this.add.tileSprite(x, y, w, 28, 'plank').setOrigin(0, 0).setDepth(14));
+      this.track(this.add.image(x, y - LANE.dy + 2, 'deckTop').setOrigin(0, 0).setDisplaySize(w, LANE.dy).setDepth(6.5));
       this.oneways.add(ts);
       const b = ts.body;
       b.checkCollision.down = false; b.checkCollision.left = false; b.checkCollision.right = false;
     }
     this.movers = L.movers.map(([x, y, w, ax, ay, spd, ph]) => {
       const ts = this.track(this.add.tileSprite(x, y, w, 28, 'plank').setOrigin(0, 0).setDepth(14).setTint(0xfff0c0));
+      const deck = this.track(this.add.image(x, y - LANE.dy + 2, 'deckTop').setOrigin(0, 0).setDisplaySize(w, LANE.dy).setDepth(6.5).setTint(0xfff0c0));
       this.moverGroup.add(ts);
       const b = ts.body;
       b.setAllowGravity(false); b.setImmovable(true);
       b.checkCollision.down = false; b.checkCollision.left = false; b.checkCollision.right = false;
-      return { ts, x, y, ax: ax * this.diff.plat ** 0.5, ay, spd: spd * this.diff.plat, ph };
+      return { ts, deck, x, y, ax: ax * this.diff.plat ** 0.5, ay, spd: spd * this.diff.plat, ph };
     });
 
     // Pickups (manual overlap checks, no physics cost)
-    this.melons = L.melons.map(([x, y]) => ({ x, y, taken: false, img: this.track(this.add.image(x, y, 'atlas', 'slice').setScale(0.62).setDepth(16)), bob: Math.random() * 6 }));
+    const back = L.back || { melons: [], enemies: [] };
+    this.melons = [...L.melons.map(([x, y]) => [x, y, 0]), ...back.melons.map(([x, y]) => [x, y, 1])].map(([x, y, lane]) => {
+      const lk = laneLook(lane);
+      const img = this.track(this.add.image(x, y - lk.dy, 'atlas', 'slice').setScale(0.62 * lk.s).setDepth(laneDepth(16, lk.back)).setTint(lk.tint));
+      return { x, y, lane, lk, taken: false, img, bob: Math.random() * 6 };
+    });
     this.powerItems = L.powers.map(([kind, x, y]) => ({
       kind, x, y, taken: false, respawn: 0,
       halo: this.track(this.add.image(x, y, 'halo').setScale(0.85).setTint(POWERS[kind].color).setDepth(15).setBlendMode('ADD')),
@@ -156,11 +194,11 @@ export class GameScene extends Phaser.Scene {
     this.lifeItem = L.life ? { x: L.life[0], y: L.life[1], taken: false, img: this.track(this.add.image(L.life[0], L.life[1], 'icecream').setScale(0.8).setDepth(16)) } : null;
     this.checkpoints = L.checkpoints.map((x) => {
       const gy = groundAt(L, x);
-      this.track(this.add.image(x, gy + 2, 'flag').setOrigin(0.15, 1).setScale(0.8).setDepth(10));
-      const pen = this.track(this.add.image(x + 6, gy - 108, 'pennant').setOrigin(0, 0.5).setScale(0.8).setTint(0xb9b1a0).setDepth(10));
+      this.track(this.add.image(x, gy - LANE.dy + 2, 'flag').setOrigin(0.15, 1).setScale(0.8).setDepth(5.5));
+      const pen = this.track(this.add.image(x + 6, gy - LANE.dy - 108, 'pennant').setOrigin(0, 0.5).setScale(0.8).setTint(0xb9b1a0).setDepth(5.5));
       return { x, gy, reached: false, pen };
     });
-    this.signs = L.signs.map(([x, key]) => { const gy = groundAt(L, x); this.track(this.add.image(x, gy + 2, 'sign').setOrigin(0.5, 1).setScale(0.7).setDepth(9)); return { x, key, shown: false }; });
+    this.signs = L.signs.map(([x, key]) => { const gy = groundAt(L, x); this.track(this.add.image(x, gy - LANE.dy + 2, 'sign').setOrigin(0.5, 1).setScale(0.7).setDepth(5.5)); return { x, key, shown: false }; });
     this.pets = L.pets.map(([kind, x]) => {
       const gy = groundAt(L, x);
       const s = this.track(this.add.sprite(x, gy + 4, 'atlas', kind + '/sit-1').setOrigin(0.5, 1).setScale(0.62).setDepth(11));
@@ -184,8 +222,13 @@ export class GameScene extends Phaser.Scene {
     let list = L.enemies.slice();
     if (this.diff.dropHedge) list = list.filter((e) => e[0] !== 'hedgehog');
     if (this.diff.extra) list = list.concat(L.extra);
-    this.enemies = list.map((def) => {
-      const e = new Enemy(this, def, this.diff.enemy, this.diff.extra);
+    list = list.map((d) => [d, 0]);
+    let backList = back.enemies.slice();
+    if (this.diff.dropHedge) backList = backList.filter((e) => e[0] !== 'hedgehog');
+    list = list.concat(backList.map((d) => [d, 1]));
+    this.laneFocus = null;
+    this.enemies = list.map(([def, lane]) => {
+      const e = new Enemy(this, def, this.diff.enemy, this.diff.extra, lane);
       this.enemyGroup.add(e.sprite);
       e.sprite.body.setAllowGravity(!e.T.fly);
       this.worldObj(e.sprite); this.worldObj(e.shadow);
@@ -239,6 +282,9 @@ export class GameScene extends Phaser.Scene {
     this.hudDirty = true;
     this.fpsAcc = { t: 0, f: 0, warm: 3, bad: 0 };
     if (!this.attract) this.time = 0;
+    this.skateZoom = 1;
+    this.laneFocus = this.duo || this.attract ? null : 0;
+    this.syncCams();
     this.emitHud(true);
   }
 
@@ -252,9 +298,11 @@ export class GameScene extends Phaser.Scene {
       const gy = groundAt(L, x);
       if (gy == null || !free(x)) continue;
       const kind = r();
-      if (kind < 0.55) this.track(this.add.image(x, gy + 6, 'bigTree').setOrigin(0.5, 1).setScale(0.75 + r() * 0.35).setDepth(4).setFlipX(r() < 0.5));
-      else if (kind < 0.75) this.track(this.add.image(x, gy + 4, 'lamp').setOrigin(0.5, 1).setScale(0.9).setDepth(5));
-      else this.track(this.add.image(x, gy + 4, 'bench').setOrigin(0.5, 1).setScale(0.8).setDepth(5));
+      // Decor stands on the far edge of the back path, behind both lanes.
+      const by = gy - LANE.dy;
+      if (kind < 0.55) this.track(this.add.image(x, by + 2, 'bigTree').setOrigin(0.5, 1).setScale(0.75 + r() * 0.35).setDepth(4).setFlipX(r() < 0.5));
+      else if (kind < 0.75) this.track(this.add.image(x, by + 2, 'lamp').setOrigin(0.5, 1).setScale(0.9).setDepth(5));
+      else this.track(this.add.image(x, by + 2, 'bench').setOrigin(0.5, 1).setScale(0.8).setDepth(5));
     }
   }
 
@@ -277,6 +325,7 @@ export class GameScene extends Phaser.Scene {
       const tx = m.x + Math.sin(t) * m.ax, ty = m.y + Math.sin(t * 1.0) * m.ay;
       const b = m.ts.body;
       b.setVelocity(Math.cos(t) * m.ax * m.spd + (tx - m.ts.x) * 6, Math.cos(t) * m.ay * m.spd + (ty - m.ts.y) * 6);
+      m.deck.setPosition(m.ts.x, m.ts.y - LANE.dy + 2);
     }
     this.players.forEach((p, i) => {
       const inp = playing ? ctl.read(this.duo ? i : -1) : { x: 0, jump: false, jumpPressed: false, jumpReleased: false, down: false };
@@ -284,6 +333,9 @@ export class GameScene extends Phaser.Scene {
       for (const sw of this.swings) if (sw.tryGrab(p)) ev.push({ type: 'grab', p });
     });
     for (const pr of this.props) pr.update(dt, this.players, ev);
+    // Playground props stand on the front path: using one brings Camille to the front lane.
+    for (const e of ev) if (e.p && (e.type === 'grab' || e.type === 'seesaw' || e.type === 'ramp' || e.type === 'spring')) { e.p.lane = 0; }
+    if (!this.duo && this.players[0]) this.laneFocus = this.players[0].laneT;
     for (const e of this.enemies) e.update(dt, this.players);
     if (playing) {
       this.checkEnemies(ev);
@@ -330,7 +382,10 @@ export class GameScene extends Phaser.Scene {
 
   updateItems(dt) {
     const T = this.time + (this.attract ? this.attractX * 0.01 : 0);
-    for (const m of this.melons) if (!m.taken) m.img.setY(m.y + Math.sin(T * 3 + m.bob) * 5).setAngle(Math.sin(T * 2 + m.bob) * 6);
+    for (const m of this.melons) if (!m.taken) m.img.setY(m.y - m.lk.dy + Math.sin(T * 3 + m.bob) * 5).setAngle(Math.sin(T * 2 + m.bob) * 6).setAlpha(m.lk.alpha * this.laneFade(m.lane));
+    const f0 = this.laneFade(0);
+    for (const it of this.powerItems) if (!it.taken) it.img.setAlpha(f0);
+    if (this.lifeItem && !this.lifeItem.taken) this.lifeItem.img.setAlpha(f0);
     for (const it of this.powerItems) {
       if (it.taken) {
         if (it.respawn > 0 && (it.respawn -= dt) <= 0) { it.taken = false; it.img.setVisible(true).setScale(0); it.halo.setVisible(true); this.tweens.add({ targets: it.img, scale: it.kind === 'skate' ? 0.62 : 0.5, duration: 300, ease: 'Back.out' }); }
@@ -353,7 +408,7 @@ export class GameScene extends Phaser.Scene {
       if (p.dead) continue;
       const pb = this.pBox(p);
       for (const e of this.enemies) {
-        if (!e.alive) continue;
+        if (!e.alive || e.lane !== p.laneHit) continue;
         const b = e.body;
         if (pb.r < b.left || pb.l > b.right || pb.b < b.top || pb.t > b.bottom) continue;
         // prevFeet is our own last-frame value (Arcade's body.prev is already synced after the step).
@@ -368,7 +423,7 @@ export class GameScene extends Phaser.Scene {
           this.combo++; this.comboT = 2.5; this.stomps++;
           const pts = SCORE.stomp * this.combo;
           this.score += pts;
-          ev.push({ type: 'stomp', p, x: e.sprite.x, y: e.sprite.y - 30, pts });
+          ev.push({ type: 'stomp', p, x: e.sprite.x, y: e.sprite.y - 30 * e.look.s, pts });
         } else if (p.invuln <= 0) {
           const dir = Math.sign(p.x - e.sprite.x) || 1;
           if (p.powers.clover > 0) {
@@ -408,8 +463,9 @@ export class GameScene extends Phaser.Scene {
       if (p.dead) continue;
       const cx = p.x, cy = p.y - PLAYER.bodyH / 2;
       const near = (x, y, rx, ry) => Math.abs(cx - x) < rx && Math.abs(cy - y) < ry;
+      const lane = p.laneHit;
       for (const m of this.melons) {
-        if (m.taken || !near(m.x, m.img.y, 44, 66)) continue;
+        if (m.taken || m.lane !== lane || !near(m.x, m.img.y + m.lk.dy, 44, 66)) continue;
         m.taken = true;
         this.collected++;
         this.score += SCORE.melon;
@@ -417,7 +473,7 @@ export class GameScene extends Phaser.Scene {
         ev.push({ type: 'melon', p, x: m.x, y: m.img.y });
       }
       for (const it of this.powerItems) {
-        if (it.taken || !near(it.x, it.img.y, 50, 70)) continue;
+        if (it.taken || lane !== 0 || !near(it.x, it.img.y, 50, 70)) continue;
         it.taken = true; it.respawn = 12;
         it.img.setVisible(false); it.halo.setVisible(false);
         p.powers[it.kind] = POWERS[it.kind].dur * this.diff.power;
@@ -425,7 +481,7 @@ export class GameScene extends Phaser.Scene {
         this.score += SCORE.power;
         ev.push({ type: 'power', p, kind: it.kind, x: it.x, y: it.y });
       }
-      if (this.lifeItem && !this.lifeItem.taken && near(this.lifeItem.x, this.lifeItem.img.y, 46, 70)) {
+      if (this.lifeItem && !this.lifeItem.taken && lane === 0 && near(this.lifeItem.x, this.lifeItem.img.y, 46, 70)) {
         this.lifeItem.taken = true; this.lifeItem.img.setVisible(false);
         this.lives = Math.min(this.maxLives + 2, this.lives + 1);
         this.score += SCORE.life;
@@ -441,7 +497,7 @@ export class GameScene extends Phaser.Scene {
       }
       for (const s of this.signs) if (!s.shown && Math.abs(p.x - s.x) < 120) { s.shown = true; this.game.events.emit('toast', s.key); }
       for (const pet of this.pets) {
-        if (pet.petted || Math.abs(p.x - pet.x) > 50 || Math.abs(p.y - pet.gy) > 40) continue;
+        if (pet.petted || lane !== 0 || Math.abs(p.x - pet.x) > 50 || Math.abs(p.y - pet.gy) > 40) continue;
         pet.petted = true;
         this.score += SCORE.pet;
         this.tweens.add({ targets: pet.s, scaleY: 0.56, duration: 120, yoyo: true, repeat: 1 });
@@ -481,11 +537,12 @@ export class GameScene extends Phaser.Scene {
 
   updateGhost() {
     const p = this.players[0];
-    if (this.recorder && p && this.state === 'play') this.recorder.push(this.game.loop.delta / 1000, p.x, p.y, p.frameIdx, p.facing < 0);
+    if (this.recorder && p && this.state === 'play') this.recorder.push(this.game.loop.delta / 1000, p.x, p.y, p.frameIdx, p.facing < 0, p.laneT);
     if (!this.ghost) return;
     const s = sampleAt(this.ghostData, this.time);
     if (!s) { this.ghost.setAlpha(Math.max(0, this.ghost.alpha - 0.02)); return; }
-    this.ghost.setPosition(s.x, s.y + 3).setFrame('camille/' + (FRAME_IDS[s.frame] || 'idle-1')).setFlipX(s.flip);
+    const lk = laneLook(s.lane);
+    this.ghost.setPosition(s.x, s.y - lk.dy + 3).setScale(PLAYER.scale * lk.s).setDepth(laneDepth(20, lk.back)).setFrame('camille/' + (FRAME_IDS[s.frame] || 'idle-1')).setFlipX(s.flip);
   }
 
   updateCamera(dt, forced) {
@@ -505,9 +562,12 @@ export class GameScene extends Phaser.Scene {
       const baseW = W / this.zDev;
       const want = Math.max(0.62, Math.min(1, baseW / spread));
       this.duoZoom += (want - this.duoZoom) * Math.min(1, dt * 3);
-      this.cam.setZoom(this.zDev * this.duoZoom);
       if (spread > baseW / 0.62) { const [a, b] = alive[0].x < alive[1].x ? alive : [alive[1], alive[0]]; a.reset(b.x - 40, b.y); a.invuln = 1; this.fx.burst('spark', b.x, b.y - 40, 10); }
     }
+    // Skate: ease the camera out ~5% while any skate power runs, then ease back.
+    const skating = !forced && alive.some((p) => p.powers.skate > 0);
+    if (dt) this.skateZoom += ((skating ? 0.95 : 1) - this.skateZoom) * (1 - Math.exp(-dt * 2.5));
+    this.cam.setZoom(this.zDev * (this.duo ? this.duoZoom : 1) * this.skateZoom);
     const z = this.cam.zoom;
     const viewW = W / z, viewH = H / z;
     const playH = (H - this.band * this.app.dpr) / z;
@@ -527,7 +587,7 @@ export class GameScene extends Phaser.Scene {
   parallaxUpdate(dt) {
     if (this.viewLeft == null) return;
     const z = this.cam.zoom;
-    this.parallax.update(dt, this.viewLeft, (GROUND_Y - this.viewTop) * z, z, this.scale.width, this.scale.height);
+    this.parallax.update(dt, this.viewLeft, (GROUND_Y - this.viewTop) * z, z, this.scale.width, this.scale.height, this.skateZoom);
   }
 
   popup(x, y, text, color = '#ffffff') {
@@ -541,8 +601,9 @@ export class GameScene extends Phaser.Scene {
   handleEvents(ev) {
     const A = this.app.audio, fx = this.fx;
     for (const e of ev) {
-      const p = e.p;
+      const p = e.p && { x: e.p.x, y: e.p.viewY };
       switch (e.type) {
+        case 'lane': fx.burst('dust', p.x, p.y, 6); A.sfx('lane'); break;
         case 'jump': fx.burst('dust', p.x, p.y, 5); A.sfx('jump'); break;
         case 'airjump': fx.burst('spark', p.x, p.y - 20, 8); A.sfx('jump2'); break;
         case 'land': if (e.v > 520) { fx.burst('dust', p.x, p.y, 8); fx.shake(0.1); A.sfx('land'); } break;
@@ -560,7 +621,7 @@ export class GameScene extends Phaser.Scene {
         case 'grab': A.sfx('grab'); break;
         case 'swingJump': A.sfx('whoosh'); fx.burst('spark', p.x, p.y - 30, 6); break;
       }
-      if (['hurt', 'fall', 'melon', 'life'].includes(e.type)) this.hudDirty = true;
+      if (['hurt', 'fall', 'melon', 'life', 'lane', 'grab', 'seesaw', 'ramp', 'spring'].includes(e.type)) this.hudDirty = true;
     }
   }
 
@@ -572,7 +633,7 @@ export class GameScene extends Phaser.Scene {
     const p = this.players[0];
     const powers = {};
     if (p) for (const k in p.powers) if (p.powers[k] > 0) powers[k] = p.powers[k] / (POWERS[k].dur * this.diff.power);
-    this.game.events.emit('hud', { melons: this.collected, total: this.total, lives: this.lives, maxLives: this.maxLives, time: this.time, powers, ghost: this.ghostTime, attract: this.attract });
+    this.game.events.emit('hud', { melons: this.collected, total: this.total, lives: this.lives, maxLives: this.maxLives, time: this.time, powers, ghost: this.ghostTime, attract: this.attract, lane: p ? p.lane : 0 });
   }
 
   setPaused(v) {
@@ -586,6 +647,6 @@ export class GameScene extends Phaser.Scene {
   // Test hooks (read-only-ish), used by tests/e2e.cjs.
   snapshot() {
     const p = this.players[0];
-    return p ? { x: p.x, y: p.y, vx: p.vel.x, vy: p.vel.y, onGround: p.onGround, state: this.state, collected: this.collected, total: this.total, lives: this.lives, zoom: this.cam.zoom, fps: this.lastFps || this.game.loop.actualFps } : { state: this.state };
+    return p ? { x: p.x, y: p.y, lane: p.lane, laneT: p.laneT, skateZoom: this.skateZoom, vx: p.vel.x, vy: p.vel.y, onGround: p.onGround, state: this.state, collected: this.collected, total: this.total, lives: this.lives, zoom: this.cam.zoom, fps: this.lastFps || this.game.loop.actualFps } : { state: this.state };
   }
 }

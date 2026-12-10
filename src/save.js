@@ -1,7 +1,7 @@
 // localStorage persistence. Pure helpers (sanitize/merge) are testable in node.
 import { DIFFS } from './config.js';
 export const SAVE_KEY = 'cap.save.v1';
-export const GHOST_PREFIX = 'cap.ghost.v1.';
+export const GHOST_PREFIX = 'cap.ghost.v2.';
 export const LEVEL_COUNT = 5;
 
 export function defaultSave() {

@@ -2,6 +2,7 @@
 // ground: [x, w, y=640]  plats (one-way wood): [x, y, w]  movers: [x, y, w, ampX, ampY, speed, phase]
 // melons: [x, y, via?]  via = 'ramp' | 'seesaw' | 'spring' | 'swing' (reached with that prop; checked in tests)
 // enemies: [type, x, minX, maxX, y?]  powers: [kind, x, y]  pets: [kind, x]  signs: [x, tipKey]
+// Everything above is in the front lane. back: {melons, enemies} live in the back lane (lane 1).
 export const THEMES = [
   { name: 'morning', skyTop: '#8fd3f4', skyBot: '#e6f7ff', sun: '#fff3b0', hillFar: '#a8d8b9', hillNear: '#7cc49a', tree: ['#4e9f5d', '#5fb36c', '#3f8a50'], bush: '#4b9a57', grass: '#6cc05a', soil: '#8a5a3b', fog: 0.18 },
   { name: 'noon', skyTop: '#5fb6ea', skyBot: '#c9ecff', sun: '#fffbe0', hillFar: '#9fd0a8', hillNear: '#6dbb7f', tree: ['#3f9452', '#58ad60', '#2f7d43'], bush: '#3f8f4c', grass: '#62b852', soil: '#835437', fog: 0.12 },
@@ -23,7 +24,8 @@ export const LEVELS = [
     swings: [], ramps: [], seesaws: [], springs: [],
     checkpoints: [1900], life: null,
     pets: [['cat-orange', 300], ['dog', 3480]],
-    signs: [[180, 'tipStomp'], [1360, 'tipDrop']],
+    signs: [[180, 'tipStomp'], [1000, 'tipLane'], [1360, 'tipDrop']],
+    back: { melons: [[2100, 590], [3440, 590]], enemies: [] },
   },
   {
     id: 2, key: 'l2', theme: 1, width: 4600, spawn: 120, goal: 4450, par: [130, 88],
@@ -38,6 +40,7 @@ export const LEVELS = [
     checkpoints: [1700, 3400], life: null,
     pets: [['cat-tux', 650], ['cat-orange', 3200]],
     signs: [[300, 'tipCats'], [1180, 'tipSwing']],
+    back: { melons: [[1000, 590], [3600, 590]], enemies: [['hedgehog', 2300, 2200, 2650]] },
   },
   {
     id: 3, key: 'l3', theme: 2, width: 5000, spawn: 120, goal: 4820, par: [140, 95],
@@ -52,6 +55,7 @@ export const LEVELS = [
     checkpoints: [1700, 3300], life: [2965, 250],
     pets: [['dog', 4880]],
     signs: [[950, 'tipRamp'], [2040, 'tipSeesaw']],
+    back: { melons: [[1780, 590], [4350, 590]], enemies: [['goose', 1850, 1700, 2000], ['hedgehog', 3500, 3350, 3650]] },
   },
   {
     id: 4, key: 'l4', theme: 3, width: 5400, spawn: 120, goal: 5250, par: [150, 105],
@@ -66,6 +70,7 @@ export const LEVELS = [
     checkpoints: [1450, 3150], life: [4975, 170],
     pets: [['cat-tux', 5150]],
     signs: [[1000, 'tipSpring']],
+    back: { melons: [[2500, 590], [4300, 590]], enemies: [['hedgehog', 4600, 4450, 4800]] },
   },
   {
     id: 5, key: 'l5', theme: 4, width: 6000, spawn: 120, goal: 5820, par: [175, 125],
@@ -80,6 +85,7 @@ export const LEVELS = [
     checkpoints: [1650, 3350, 4450], life: [3125, 210],
     pets: [['cat-tux', 160], ['cat-orange', 4720], ['dog', 5900]],
     signs: [[1200, 'tipGoal']],
+    back: { melons: [[600, 590], [1850, 590], [5600, 590]], enemies: [['hedgehog', 5450, 5350, 5600]] },
   },
 ];
 

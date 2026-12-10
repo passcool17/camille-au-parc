@@ -17,6 +17,20 @@ function shade(hex, f) {
   return `rgb(${r | 0},${g | 0},${b | 0})`;
 }
 
+function mixHex(a, b, k) {
+  const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
+  const ch = (sh) => Math.round(((A >> sh) & 255) + (((B >> sh) & 255) - ((A >> sh) & 255)) * k);
+  return [ch(16), ch(8), ch(0)];
+}
+// Atmospheric perspective: farther layers get more of the cool sky haze (paler, bluer, less contrast).
+// 'source-atop' keeps the haze on painted pixels only, never on the transparent sky.
+function haze(c, w, h, rgb, amt) {
+  if (amt <= 0) return;
+  c.globalCompositeOperation = 'source-atop';
+  c.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.min(0.85, amt)})`; c.fillRect(0, 0, w, h);
+  c.globalCompositeOperation = 'source-over';
+}
+
 // Wrap-around helper: draw a shape at x and x±w so the texture tiles seamlessly.
 function wrap(w, x, fn) { fn(x); if (x < 200) fn(x + w); if (x > w - 200) fn(x - w); }
 
@@ -43,6 +57,15 @@ export function makeStaticTextures(scene) {
     c.fillStyle = 'rgba(90,55,25,0.55)'; for (const x of [0, 64]) c.fillRect(x, 4, 3, 18);
     c.fillStyle = 'rgba(120,75,35,0.35)'; c.fillRect(10, 12, 40, 2); c.fillRect(74, 15, 36, 2);
     c.fillStyle = '#5b3a20'; for (const x of [22, 86]) { c.beginPath(); c.arc(x, 13, 2, 0, 7); c.fill(); }
+  });
+  // Top face of a deep plank: the back lane walks on it (drawn 46 px above the front edge).
+  canvasTex(scene, 'deckTop', 256, 48, (c, w, h) => {
+    // Trapezoid (narrower at the back) so it reads as a surface seen from the front, not a crate.
+    c.beginPath(); c.moveTo(10, 0); c.lineTo(w - 10, 0); c.lineTo(w, h); c.lineTo(0, h); c.closePath(); c.clip();
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#b8996f'); g.addColorStop(1, '#e6c18c');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(110,70,35,0.22)'; for (let y = 9; y < h; y += 11) c.fillRect(0, y, w, 2);
+    c.fillStyle = 'rgba(255,240,210,0.4)'; c.fillRect(0, h - 3, w, 3);
   });
   canvasTex(scene, 'sign', 120, 110, (c) => {
     c.fillStyle = '#7a4d2a'; c.fillRect(54, 40, 12, 70);
@@ -153,6 +176,8 @@ export function makeThemeTextures(scene, th, seed) {
     g.addColorStop(0, th.sun); g.addColorStop(0.3, th.sun); g.addColorStop(0.36, 'rgba(255,255,230,0.45)'); g.addColorStop(1, 'rgba(255,255,230,0)');
     c.fillStyle = g; c.fillRect(0, 0, 220, 220);
   });
+  const hz = mixHex(th.skyBot, '#b4cfee', 0.45);
+  const fog = th.fog;
   let r = rng(seed * 7 + 1);
   canvasTex(scene, 'clouds', 1024, 260, (c, w) => {
     for (let i = 0; i < 7; i++) {
@@ -165,7 +190,7 @@ export function makeThemeTextures(scene, th, seed) {
     }
   });
   r = rng(seed * 11 + 3);
-  const hills = (key, h, base, amp, col, waves) => canvasTex(scene, key, 1024, h, (c, w) => {
+  const hills = (key, h, base, amp, col, waves, amt) => canvasTex(scene, key, 1024, h, (c, w) => {
     const ph = waves.map(() => r() * Math.PI * 2);
     c.fillStyle = col; c.beginPath(); c.moveTo(0, h);
     for (let x = 0; x <= w; x += 8) {
@@ -174,12 +199,10 @@ export function makeThemeTextures(scene, th, seed) {
       c.lineTo(x, y);
     }
     c.lineTo(w, h); c.closePath(); c.fill();
-    c.globalCompositeOperation = 'source-atop'; // fog only on painted pixels, not the sky
-    c.fillStyle = `rgba(255,255,255,${th.fog})`; c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = 'source-over';
+    haze(c, w, h, hz, amt);
   });
-  hills('hillsFar', 300, 150, 70, th.hillFar, [1, 2, 5]);
-  hills('hillsNear', 260, 120, 50, th.hillNear, [2, 3, 7]);
+  hills('hillsFar', 300, 150, 70, th.hillFar, [1, 2, 5], 0.34 + fog);
+  hills('hillsNear', 260, 120, 50, th.hillNear, [2, 3, 7], 0.18 + fog * 0.8);
   r = rng(seed * 13 + 5);
   canvasTex(scene, 'trees', 1024, 360, (c, w, h) => {
     c.fillStyle = shade(th.hillNear, -0.1); c.fillRect(0, h - 70, w, 70);
@@ -192,9 +215,7 @@ export function makeThemeTextures(scene, th, seed) {
         } else crown(c, xx, y - 140 * s, 90 * s, [th.tree[(i % 3)], shade(th.tree[(i % 3)], 0.25), shade(th.tree[(i % 3)], -0.25)], r);
       });
     }
-    c.globalCompositeOperation = 'source-atop';
-    c.fillStyle = `rgba(255,255,255,${th.fog * 0.6})`; c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = 'source-over';
+    haze(c, w, h, hz, 0.08 + fog * 0.5);
   });
   r = rng(seed * 17 + 7);
   canvasTex(scene, 'bushes', 1024, 150, (c, w, h) => {
@@ -209,6 +230,53 @@ export function makeThemeTextures(scene, th, seed) {
       });
     }
     c.fillStyle = th.bush; c.fillRect(0, h - 22, w, 22);
+    haze(c, w, h, hz, fog * 0.2);
+  });
+  // Back path: a pale gravel strip behind the front grass edge (top = back lane feet).
+  r = rng(seed * 29 + 13);
+  canvasTex(scene, 'backPath', 256, 64, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, shade(th.grass, -0.18)); g.addColorStop(0.16, shade(th.grass, 0.1)); g.addColorStop(0.3, '#e8d8b4'); g.addColorStop(1, '#cdb88f');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(${r() < 0.5 ? '120,95,60' : '255,250,235'},${0.12 + r() * 0.18})`; c.beginPath(); c.ellipse(r() * w, 16 + r() * (h - 18), 1.5 + r() * 3, 1 + r() * 1.5, 0, 0, 7); c.fill(); }
+    c.fillStyle = shade(th.grass, -0.05); for (let x = 0; x < w; x += 5) { const bh = 3 + r() * 7; c.beginPath(); c.moveTo(x, 9); c.lineTo(x + 2.5, 9 - bh); c.lineTo(x + 5, 9); c.fill(); }
+    c.fillStyle = 'rgba(80,60,35,0.18)'; c.fillRect(0, h - 10, w, 10);
+  });
+  // Foreground (scroll ~1.3): low bushes, a fence and flowers, darker and crisper (close = more contrast).
+  // Short on purpose: it sits under the front path line, so it never covers anyone standing on it.
+  r = rng(seed * 31 + 17);
+  canvasTex(scene, 'fgPlants', 1024, 120, (c, w, h) => {
+    const dark = shade(th.bush, -0.45), mid = shade(th.bush, -0.25);
+    for (let x = 30; x < w; x += 128) { // fence posts + two rails
+      c.fillStyle = '#6b4a2e'; c.fillRect(x, 26, 12, h - 26);
+      c.fillStyle = '#8a6240'; c.fillRect(x + 2, 26, 4, h - 26);
+      c.fillStyle = '#6b4a2e'; c.beginPath(); c.moveTo(x - 1, 28); c.lineTo(x + 6, 18); c.lineTo(x + 13, 28); c.fill();
+    }
+    c.fillStyle = '#7a5636'; c.fillRect(0, 40, w, 8); c.fillRect(0, 72, w, 8);
+    c.fillStyle = 'rgba(255,230,190,0.25)'; c.fillRect(0, 40, w, 2); c.fillRect(0, 72, w, 2);
+    for (let i = 0; i < 16; i++) {
+      const x = r() * w, s = 0.6 + r() * 0.6;
+      wrap(w, x, (xx) => {
+        c.fillStyle = dark;
+        for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(xx + (k - 1.5) * 26 * s, h - 10 - Math.sin((k + 0.5) / 4 * Math.PI) * 34 * s, 30 * s, 0, 7); c.fill(); }
+        c.fillStyle = mid;
+        for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(xx + (k - 1) * 24 * s, h - 18 - Math.sin((k + 0.5) / 3 * Math.PI) * 30 * s, 20 * s, 0, 7); c.fill(); }
+      });
+    }
+    for (let i = 0; i < 26; i++) { // flowers on stems
+      const x = r() * w, y = 34 + r() * 50, col = ['#ff6f91', '#ffd25e', '#ffffff', '#b98cff'][(r() * 4) | 0];
+      wrap(w, x, (xx) => {
+        c.strokeStyle = dark; c.lineWidth = 2; c.beginPath(); c.moveTo(xx, h); c.lineTo(xx + (r() - 0.5) * 8, y); c.stroke();
+        c.fillStyle = col; for (let k = 0; k < 5; k++) { const a = k * 1.2566; c.beginPath(); c.arc(xx + Math.cos(a) * 4, y + Math.sin(a) * 4, 3.4, 0, 7); c.fill(); }
+        c.fillStyle = '#ffb547'; c.beginPath(); c.arc(xx, y, 2.4, 0, 7); c.fill();
+      });
+    }
+    c.fillStyle = dark; c.fillRect(0, h - 14, w, 14);
+    // Fade the top so tips are see-through.
+    c.globalCompositeOperation = 'destination-in';
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0.45)'); g.addColorStop(0.45, 'rgba(0,0,0,0.85)'); g.addColorStop(1, 'rgba(0,0,0,0.95)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-over';
   });
   r = rng(seed * 19 + 9);
   canvasTex(scene, 'groundTile', 256, 720, (c, w, h) => {

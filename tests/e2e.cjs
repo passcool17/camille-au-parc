@@ -43,11 +43,28 @@ async function run(size) {
   async function padHold(dx, dy, ms) {
     await touch('touchStart', pc.x, pc.y);
     await touch('touchMove', pc.x + dx * pc.r * 0.9, pc.y + dy * pc.r * 0.9);
-    await sleep(ms);
+    // Hold for ms of real time AND at least ~0.35 s of game time (slow headless boxes run few frames).
+    const t0 = await p.evaluate(() => window.__game.scene.time);
+    let minY = Infinity, mid;
+    for (let i = 0; i < 60; i++) {
+      await sleep(40);
+      mid = await snap();
+      minY = Math.min(minY, mid.y);
+      const gt = await p.evaluate(() => window.__game.scene.time);
+      if (i * 40 >= ms && gt - t0 >= Math.min(0.35, ms / 1000)) break;
+    }
     const axes = await p.evaluate(() => window.__game.controls.padAxes());
-    const mid = await snap();
     await touch('touchEnd');
-    return { axes, mid };
+    return { axes, mid, minY };
+  }
+  // Hold a key for ms of real time and at least minGame s of game time.
+  async function keyHold(code, ms, minGame = 0.3) {
+    const t0 = await p.evaluate(() => window.__game.scene.time);
+    await p.keyboard.down(code);
+    for (let i = 0; i < 80; i++) { await sleep(40); const gt = await p.evaluate(() => window.__game.scene.time); if (i * 40 >= ms && gt - t0 >= minGame) break; }
+    const mid = await snap();
+    await p.keyboard.up(code);
+    return mid;
   }
   let a = await settle();
   let r = await padHold(1, 0, 600);
@@ -59,7 +76,7 @@ async function run(size) {
   check(`${size} pad left -> moves left on screen`, a.x - s2.x > 40 && r.axes.x < -0.5, `dx=${Math.round(s2.x - a.x)}`);
   a = s2;
   r = await padHold(0, -1, 220);
-  check(`${size} pad up -> goes up on screen (jump)`, a.y - r.mid.y > 40 && r.axes.y > 0.5, `dy=${Math.round(r.mid.y - a.y)} axesY=${r.axes.y.toFixed(2)} (module +1 = up)`);
+  check(`${size} pad up -> goes up on screen (jump)`, a.y - r.minY > 40 && r.axes.y > 0.5, `dy=${Math.round(r.minY - a.y)} axesY=${r.axes.y.toFixed(2)} (module +1 = up)`);
   await settle();
 
   // Pad down drops through a wooden plank: put Camille on plank 1 (L1 [520,520,180]).
@@ -82,17 +99,54 @@ async function run(size) {
   // Keyboard: same directions (start from open ground)
   await p.evaluate(() => window.__game.scene.players[0].body.body.reset(900, 640 - 48));
   a = await settle();
-  await p.keyboard.down('KeyD'); await sleep(400); await p.keyboard.up('KeyD');
+  await keyHold('KeyD', 400);
   s2 = await settle();
   check(`${size} key D -> right`, s2.x - a.x > 40, `dx=${Math.round(s2.x - a.x)}`);
   a = s2;
-  await p.keyboard.down('ArrowLeft'); await sleep(400); await p.keyboard.up('ArrowLeft');
+  await keyHold('ArrowLeft', 400);
   s2 = await settle();
   check(`${size} arrow left -> left`, a.x - s2.x > 40, `dx=${Math.round(s2.x - a.x)}`);
   a = s2;
   await p.keyboard.down('KeyW'); await sleep(200);
   const mk = await snap(); await p.keyboard.up('KeyW');
   check(`${size} key W -> up (jump)`, a.y - mk.y > 40, `dy=${Math.round(mk.y - a.y)}`);
+  await settle();
+
+  // Lane switch: the Lane button (touch) goes to the back path, pad directions stay the same there,
+  // key E comes back. Back lane = drawn higher and smaller on screen. Start mid-ground (pit at 1150).
+  await p.evaluate(() => window.__game.scene.players[0].body.body.reset(420, 640 - 48));
+  a = await settle();
+  const lb = await p.evaluate(() => { const r = document.getElementById('bLane').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; });
+  await touch('touchStart', lb.x, lb.y); await sleep(60); await touch('touchEnd'); await sleep(400);
+  let ln = await p.evaluate(() => { const sc = window.__game.scene, pl = sc.players[0]; return { ...sc.snapshot(), spriteY: pl.sprite.y, spriteS: pl.sprite.scaleY, cls: document.getElementById('bLane').className }; });
+  check(`${size} lane button -> back path`, ln.lane === 1 && ln.laneT === 1 && ln.y - ln.spriteY > 40 && /back/.test(ln.cls) && lb.w >= 44, `lane=${ln.lane} drawnHigher=${Math.round(ln.y - ln.spriteY)} btn=${Math.round(lb.w)}px`);
+  a = await settle();
+  r = await padHold(1, 0, 350);
+  s2 = await settle();
+  check(`${size} back path: pad right -> right`, s2.x - a.x > 40 && s2.lane === 1, `dx=${Math.round(s2.x - a.x)}`);
+  a = s2;
+  r = await padHold(-1, 0, 350);
+  s2 = await settle();
+  check(`${size} back path: pad left -> left`, a.x - s2.x > 40 && s2.lane === 1, `dx=${Math.round(s2.x - a.x)}`);
+  a = s2;
+  r = await padHold(0, -1, 220);
+  check(`${size} back path: pad up -> jump`, a.y - r.minY > 40, `dy=${Math.round(r.minY - a.y)}`);
+  await settle();
+  await p.keyboard.press('KeyE'); await sleep(400);
+  ln = await snap();
+  check(`${size} key E -> front path`, ln.lane === 0 && ln.laneT === 0, `lane=${ln.lane}`);
+  // Lane-only collisions: on the back path, walk past the front hedgehog of level 1 unhurt and take the back melon.
+  await p.evaluate(() => { const sc = window.__game.scene, pl = sc.players[0]; pl.body.body.reset(3250, 592); pl.invuln = 0; });
+  await p.keyboard.press('KeyE'); await sleep(300);
+  a = await snap();
+  await p.keyboard.down('KeyD');
+  for (let i = 0; i < 80 && (await snap()).x < 3560; i++) await sleep(100);
+  await p.keyboard.up('KeyD');
+  s2 = await snap();
+  check(`${size} back path dodges front hedgehog + takes back melon`, s2.lives === a.lives && s2.collected === a.collected + 1, `lives ${a.lives}->${s2.lives} melons ${a.collected}->${s2.collected}`);
+  if (shots) await p.screenshot({ path: `${shots}/lanes-${size}.png` });
+  await p.keyboard.press('KeyE'); await sleep(300);
+  await p.evaluate(() => window.__game.scene.players[0].body.body.reset(900, 640 - 48));
   await settle();
 
   // Jump height (held): measure apex
@@ -146,7 +200,7 @@ async function run(size) {
   // Win level 1 by teleport after collecting all melons: checks results screen + saved ghost
   await p.evaluate(() => { const sc = window.__game.scene; for (const m of sc.melons) if (!m.taken) { m.taken = true; m.img.setVisible(false); sc.collected++; } sc.players[0].body.body.reset(sc.level.goal - 20, 560); });
   await sleep(2200);
-  const done = await p.evaluate(() => ({ shown: !document.getElementById('sDone').hidden, save: JSON.parse(localStorage.getItem('cap.save.v1') || '{}'), ghost: !!localStorage.getItem('cap.ghost.v1.1.normal') }));
+  const done = await p.evaluate(() => ({ shown: !document.getElementById('sDone').hidden, save: JSON.parse(localStorage.getItem('cap.save.v1') || '{}'), ghost: !!localStorage.getItem('cap.ghost.v2.1.normal') }));
   check(`${size} level complete + saved`, done.shown && done.save.unlocked >= 2 && done.ghost, `unlocked=${done.save.unlocked} ghost=${done.ghost}`);
   if (shots) await p.screenshot({ path: `${shots}/done-${size}.png` });
 

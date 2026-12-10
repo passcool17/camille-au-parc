@@ -6,9 +6,10 @@ import fr from '../src/strings/fr.js';
 import { encode, decode, sampleAt, createRecorder, RATE, duration } from '../src/ghost.js';
 import { sanitize, recordRun, defaultSave, loadSave, writeSave } from '../src/save.js';
 import { controlBand, zoomFor, frameCamera } from '../src/view.js';
-import { padIntent } from '../src/input.js';
+import { padIntent, GAME_KEYS } from '../src/input.js';
+import { LAYERS, layerScale } from '../src/background.js';
 import { padAxesFromDelta } from '../vendor/touch-controls/touch-controls.js';
-import { PHYS } from '../src/config.js';
+import { PHYS, LANE, laneLook, laneDepth } from '../src/config.js';
 
 test('strings: fr and en have the same keys, no empty values, same placeholders', () => {
   assert.deepEqual(Object.keys(fr).sort(), Object.keys(en).sort());
@@ -21,7 +22,7 @@ test('strings: fr and en have the same keys, no empty values, same placeholders'
 
 test('ghost: encode/decode round trip and interpolation', () => {
   const rec = createRecorder();
-  for (let i = 0; i <= 60; i++) rec.push(1 / 60, i * 10, 600 - i, i % 14, i > 30);
+  for (let i = 0; i <= 60; i++) rec.push(1 / 60, i * 10, 600 - i, i % 14, i > 30, i > 30 ? 1 : 0);
   assert.ok(rec.length >= 14 && rec.length <= 17, `samples ${rec.length}`);
   const d = decode(rec.encode());
   assert.ok(d instanceof Int16Array);
@@ -33,7 +34,36 @@ test('ghost: encode/decode round trip and interpolation', () => {
   assert.ok(Math.abs(duration(d) - (rec.length - 1) / RATE) < 1e-9);
   assert.equal(decode('not base64!!'), null);
   assert.equal(decode(''), null);
-  assert.deepEqual([...decode(encode([1, -2, 32767, -32768]))], [1, -2, 32767, -32768]);
+  assert.deepEqual([...decode(encode([1, -2, 32767, -32768, 100]))], [1, -2, 32767, -32768, 100]);
+  // Lane is recorded: front at the start, back at the end (lane changes replay).
+  assert.equal(sampleAt(d, 0).lane, 0);
+  assert.equal(sampleAt(d, duration(d) - 0.1).lane, 1);
+  // A v1 ghost (4 values per sample, 1 sample = 8 bytes) is rejected, not misread.
+  assert.equal(decode(encode([1, 2, 3, 4])), null);
+});
+
+test('lanes: back lane is higher, smaller, paler; front is untouched', () => {
+  const f = laneLook(0), b = laneLook(1);
+  assert.deepEqual([f.dy, f.s, f.alpha, f.tint, f.back], [0, 1, 1, 0xffffff, false]);
+  assert.ok(b.dy === LANE.dy && b.s < 1 && b.alpha < 1 && b.back);
+  const ch = (t, sh) => (t >> sh) & 255;
+  assert.ok(ch(b.tint, 0) >= ch(b.tint, 16), 'back tint leans blue');
+  assert.ok(laneDepth(21, true) < 8 && laneDepth(21, true) > 6.5, 'back lane draws between back path (6) and front props (8)');
+  assert.equal(laneDepth(21, false), 21);
+});
+
+test('parallax: foreground at ~1.3, farther layers react less to the skate zoom-out', () => {
+  const fg = LAYERS.find((L) => L.fg);
+  assert.ok(fg && Math.abs(fg.f - 1.3) < 0.05 && fg.light === false, 'fg layer exists, scroll ~1.3, dropped in light mode');
+  const rel = (L) => layerScale(L, 2 * 0.95, 0.95) / layerScale(L, 2, 1); // true zoom already includes the 0.95
+  const order = LAYERS.map(rel);
+  for (let i = 1; i < order.length; i++) assert.ok(order[i] <= order[i - 1] + 1e-9, `layer ${LAYERS[i].key} reacts at least as much as ${LAYERS[i - 1].key}`);
+  assert.ok(rel(LAYERS[0]) > 0.99 && Math.abs(rel(fg) - 0.95) < 1e-9);
+});
+
+test('input: lane switch is its own key, the pad never changes lanes', () => {
+  for (const k of ['KeyE', 'Slash']) assert.ok(GAME_KEYS.has(k), k);
+  for (const [x, y] of [[0, 1], [0, -1], [1, 0], [-1, 0], [0.7, 0.7]]) assert.deepEqual(Object.keys(padIntent(x, y)).sort(), ['down', 'up', 'x']);
 });
 
 test('save: sanitize garbage, record runs, never lose progress', () => {

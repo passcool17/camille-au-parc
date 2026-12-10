@@ -34,6 +34,7 @@ export function createUI(app) {
     $('#bMute').setAttribute('aria-label', app.audio.muted ? t('soundOff') : t('soundOn'));
     $('#bPause').setAttribute('aria-label', t('pause'));
     $('#bJump').setAttribute('aria-label', t('jump'));
+    $('#bLane').setAttribute('aria-label', t('lane'));
     $('#joyL').setAttribute('aria-label', t('pad'));
     $('#loading p').textContent = t('loading');
     document.title = t('title');
@@ -139,6 +140,7 @@ export function createUI(app) {
   const G = app.game.events;
   G.on('hud', (h) => {
     if (h.attract) return;
+    if (h.lane !== hud.lane) { $('#bLane').classList.toggle('back', h.lane === 1); hud.lane = h.lane; }
     if (h.melons !== hud.melons || h.total !== hud.total) { $('#hMelonTxt').textContent = `${h.melons}/${h.total}`; if (hud.melons != null && h.melons > hud.melons) { const c = $('#hMelons'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
     if (h.lives !== hud.lives || h.maxLives !== hud.maxLives) {
       const n = Math.max(h.maxLives, h.lives);

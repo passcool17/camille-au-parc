@@ -1,8 +1,13 @@
 // Camille: invisible physics zone (stable hitbox) + a visual sprite that can squash freely.
-import { PHYS, PLAYER, SKATE_MUL, ACORN_MUL } from '../config.js';
+import { PHYS, PLAYER, SKATE_MUL, ACORN_MUL, LANE, laneLook, laneDepth } from '../config.js';
 
 const ANIM_FRAMES = { idle: 4, run: 6, jump: 4 };
 export const FRAME_IDS = ['idle-1', 'idle-2', 'idle-3', 'idle-4', 'run-1', 'run-2', 'run-3', 'run-4', 'run-5', 'run-6', 'jump-1', 'jump-2', 'jump-3', 'jump-4'];
+
+function mulTint(a, b) {
+  const ch = (sh) => Math.round((((a >> sh) & 255) * ((b >> sh) & 255)) / 255);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
 
 function approach(v, target, step) { return v < target ? Math.min(target, v + step) : Math.max(target, v - step); }
 
@@ -20,7 +25,6 @@ export class Player {
     this.skateImg = scene.add.image(x, y, 'atlas', 'skate').setScale(0.55).setDepth(20).setVisible(false);
     this.sprite = scene.add.sprite(x, y, 'atlas', 'camille/idle-1').setOrigin(0.5, 1).setScale(PLAYER.scale).setDepth(21);
     this.halo = scene.add.image(x, y, 'halo').setDepth(22).setVisible(false).setBlendMode('ADD');
-    if (idx === 1) this.sprite.setTint(0xcfe6ff);
     this.tag = idx >= 0 && scene.duo ? scene.add.text(x, y, idx === 0 ? 'J1' : 'J2', { fontFamily: 'Nunito, sans-serif', fontSize: '22px', fontStyle: '900', color: '#fff', stroke: '#1e2a22', strokeThickness: 5 }).setOrigin(0.5, 1).setDepth(23) : null;
     this.reset(x, y);
   }
@@ -43,12 +47,24 @@ export class Player {
     this.cutDone = false;
     this.powers = { skate: 0, acorn: 0, clover: 0, feather: 0 };
     this.sx = 1; this.sy = 1;
+    this.lane = 0;        // target lane (0 front, 1 back)
+    this.laneT = 0;       // animated lane position, drives the look
     this.dead = false;
     this.trick = 0;
   }
   get x() { return this.body.x; }
   get y() { return this.body.y + PLAYER.bodyH / 2; } // feet
   get vel() { return this.body.body.velocity; }
+  /** Lane used for collisions: switches halfway through the hop. */
+  get laneHit() { return this.laneT < 0.5 ? 0 : 1; }
+  /** Feet y on screen (back lane is drawn higher). */
+  get viewY() { return this.y - LANE.dy * this.laneT; }
+  setLane(l) {
+    if (l === this.lane || this.swing || this.dead) return false;
+    this.lane = l;
+    this.squash(0.9, 1.1);
+    return true;
+  }
   get onGround() { const b = this.body.body; return b.blocked.down || b.touching.down; }
 
   squash(sx, sy) { this.sx = sx; this.sy = sy; }
@@ -61,7 +77,10 @@ export class Player {
     if (this.invuln > 0) this.invuln -= dt;
     if (this.swingCool > 0) this.swingCool -= dt;
     if (this.dead) return;
+    const step = dt / LANE.switchTime;
+    this.laneT = this.lane > this.laneT ? Math.min(this.lane, this.laneT + step) : Math.max(this.lane, this.laneT - step);
     if (this.swing) { this.updateSwing(dt, input, events); return; }
+    if (input.lanePressed && this.setLane(1 - this.lane)) events.push({ type: 'lane', p: this });
 
     const ground = this.onGround;
     if (ground && b.velocity.y >= 0) {
@@ -173,22 +192,25 @@ export class Player {
 
   sync(dt) {
     const x = this.x, y = this.y;
+    const look = laneLook(this.laneT), ls = look.s, dy = look.dy, back = look.back;
     this.sx += (1 - this.sx) * Math.min(1, dt * 14);
     this.sy += (1 - this.sy) * Math.min(1, dt * 14);
     const skate = this.powers.skate > 0;
     const lift = skate ? 12 : 0;
-    this.sprite.setPosition(x, y + 3 - lift).setScale(PLAYER.scale * this.sx, PLAYER.scale * this.sy);
+    const vy = y - dy;
+    this.sprite.setPosition(x, vy + 3 - lift * ls).setScale(PLAYER.scale * this.sx * ls, PLAYER.scale * this.sy * ls).setDepth(laneDepth(21, back));
     this.sprite.setFrame('camille/' + FRAME_IDS[this.frameIdx]);
     this.sprite.setFlipX(this.facing < 0);
+    this.sprite.setTint(this.idx === 1 ? mulTint(look.tint, 0xcfe6ff) : look.tint);
     if (this.trick) this.sprite.setAngle(this.sprite.angle + dt * 900 * this.facing); else this.sprite.setAngle(0);
-    this.sprite.setAlpha(this.invuln > 0 ? (Math.floor(this.invuln * 14) % 2 ? 0.35 : 1) : 1);
-    this.skateImg.setVisible(skate).setPosition(x, y - 4).setFlipX(this.facing < 0);
+    this.sprite.setAlpha((this.invuln > 0 ? (Math.floor(this.invuln * 14) % 2 ? 0.35 : 1) : 1) * look.alpha);
+    this.skateImg.setVisible(skate).setPosition(x, vy - 4 * ls).setScale(0.55 * ls).setFlipX(this.facing < 0).setDepth(laneDepth(20, back)).setTint(look.tint);
     const g = this.scene.groundBelow(x, y);
     const d = g == null ? 999 : g - y;
-    this.shadow.setVisible(d < 300).setPosition(x, (g ?? y)).setScale(Math.max(0.3, 1 - d / 320), 1);
+    this.shadow.setVisible(d < 300).setPosition(x, (g ?? y) - dy).setScale(Math.max(0.3, 1 - d / 320) * ls, ls).setDepth(laneDepth(19, back));
     const shield = this.powers.clover > 0;
-    this.halo.setVisible(shield).setPosition(x, y - 50).setScale(1.25 + Math.sin(this.t * 6) * 0.05).setTint(0x7dffa0).setAlpha(this.powers.clover < 2 ? 0.3 + 0.3 * Math.sin(this.t * 20) : 0.55);
-    if (this.tag) this.tag.setPosition(x, y - 112);
+    this.halo.setVisible(shield).setPosition(x, vy - 50 * ls).setScale((1.25 + Math.sin(this.t * 6) * 0.05) * ls).setTint(0x7dffa0).setAlpha(this.powers.clover < 2 ? 0.3 + 0.3 * Math.sin(this.t * 20) : 0.55).setDepth(laneDepth(22, back));
+    if (this.tag) this.tag.setPosition(x, vy - 112 * ls).setDepth(laneDepth(23, back));
   }
   destroy() { for (const o of [this.body, this.shadow, this.skateImg, this.sprite, this.halo, this.tag]) if (o) o.destroy(); }
 }
