@@ -1,6 +1,6 @@
 # GAME.md — Camille au parc
 
-Version **1.3.1** (2026-12-27, voix de Camille Candidate B : +3,5 demi-tons, rubberband). Version précédente : 1.3.0 (2026-12-27, voix de Camille : 12 répliques ElevenLabs, correctif Camille bloquée). Version précédente : 1.2.2 (2026-12-10, correctifs du test QA de la v1.2.1 : tremplin, qualité auto, panneaux courts, troncs, cadrage). Moteur : Phaser 3.90.0 (Arcade Physics), sans build.
+Version **1.3.2** (2026-12-27, voix de Camille Essai 1 « Camille Jeune QC », naturelle, sans pitch-shift ; mix de voix plus doux). Version précédente : 1.3.1 (2026-12-27, voix de Camille Candidate B : +3,5 demi-tons, rubberband). Version précédente : 1.3.0 (2026-12-27, voix de Camille : 12 répliques ElevenLabs, correctif Camille bloquée). Version précédente : 1.2.2 (2026-12-10, correctifs du test QA de la v1.2.1 : tremplin, qualité auto, panneaux courts, troncs, cadrage). Moteur : Phaser 3.90.0 (Arcade Physics), sans build.
 
 ## Concept
 
@@ -61,7 +61,7 @@ La v1.1 (2 chemins, bouton Allée) est retirée : le jeu revient au gameplay de 
 
 ## Voix de Camille (v1.3.0)
 
-12 répliques d'ElevenLabs (voix « Claudia – Quebec French », identifiant WW0JfNPk5DgcQdM0d6X6, modèle eleven_v4, accent québécois) ; v1.3.1 : Candidate B (+3,5 demi-tons, rubberband pitch+formants, `rubberband=pitch=1.22405:formant=shifted`), mono 44,1 kHz, 96 kbps, normalisées à -16 LUFS, dans `assets/voices/` (+ `manifest.json` de Voix : texte, durée, niveau). Un seul canal de voix (`src/audio.js`) : une seule réplique à la fois.
+12 répliques d'ElevenLabs, voix « Camille Jeune QC » (identifiant 45z95wv0Dv73XyT9A3RL, Voice Design Essai 1, naturelle, sans pitch-shift), mono 44,1 kHz, 96 kbps, normalisées à -16 LUFS, dans `assets/voices/` (+ `manifest.json` de Voix : texte, durée, niveau). Un seul canal de voix (`src/audio.js`) : une seule réplique à la fois.
 
 | Réplique | Texte | Déclencheur | Délai minimum | Chance | Priorité |
 |---|---|---|---|---|---|
@@ -79,7 +79,7 @@ La v1.1 (2 chemins, bouton Allée) est retirée : le jeu revient au gameplay de 
 - Son coupé (bouton Son ou Réglages) : aucune voix ne part, et la réplique en cours s'arrête tout de suite. Onglet caché : la voix s'arrête.
 - Volume de la voix 0,9 ; la musique baisse à 0,16 pendant une réplique puis revient à 0,4.
 - Les répliques sont en français, même si le jeu est en anglais.
-- Service worker `cap-1.3.1` (v1.3.0 : `cap-1.3.0`) : les 12 MP3 (~210 Ko) sont mis en cache à l'installation et servis depuis le cache (la musique reste hors cache).
+- Service worker `cap-1.3.2` (v1.3.1 : `cap-1.3.1`)  : les 12 MP3 (~210 Ko) sont mis en cache à l'installation et servis depuis le cache (la musique reste hors cache).
 - Preuve : `tests/proof-voices.cjs <url>`.
 
 ## Contrôles
@@ -122,6 +122,10 @@ Un pouvoir ramassé réapparaît après 12 s.
 
 Finir un niveau ouvre le suivant. Étoiles selon le temps.
 
+## État (v1.3.2)
+
+v1.3.2 : les 12 répliques sont remplacées par Essai 1 « Camille Jeune QC » (45z95wv0Dv73XyT9A3RL), naturelle, sans pitch-shift. Mix : gain de voix 0,58 (était 0,9), aucun filtre sur le bus voix, musique baissée en fondu à 0,26 en 180 ms pendant une réplique puis remontée en 450 ms (était 0,16 instantané).
+
 ## État (v1.3.1)
 
 v1.3.1 : les 12 répliques sont remplacées par Candidate B (+3,5 demi-tons, rubberband), fichiers identiques à `/workspace/camille-au-parc-voices/`. Aucun changement de code de jeu.
@@ -155,7 +159,7 @@ Qualité auto : Réglages → Graphismes : Auto / Élevés / Légers.
 | Musique « Eyes of the Lynx (Arcade Mix) » | `assets/audio/eyes-of-the-lynx.mp3` | Morceau Suno de passcool17 (id f950b1ed…, créé 2026-09-04), repris du jeu d'origine, réencodé 96 kbps | Selon le forfait Suno de Pascal au moment de la création (forfait payant : usage commercial permis ; gratuit : non commercial) |
 | Décor pixel art (ciel, nuages, montagnes, pics, sapins, collines, arbres, buissons, sol, herbe, troncs, lianes, balançoire, bascule, rampe, panneaux, etc.) | `src/textures.js` | Dessiné en code pour ce jeu, d'après la vidéo d'asynkimo (référence de style seulement, aucune image copiée) | Comme le dépôt |
 | Effets sonores | `src/audio.js` | Synthétisés en Web Audio pour ce jeu | Comme le dépôt |
-| Voix de Camille (12 répliques, v1.3.0) | `assets/voices/*.mp3` | Générées par le bot Voix avec ElevenLabs (voix « Claudia – Quebec French », WW0JfNPk5DgcQdM0d6X6, eleven_v4), puis Candidate B (+3,5 demi-tons, rubberband) en v1.3.1 | Selon le forfait ElevenLabs de Pascal |
+| Voix de Camille (12 répliques, v1.3.0) | `assets/voices/*.mp3` | Générées par le bot Voix avec ElevenLabs : v1.3.0–1.3.1 « Claudia – Quebec French » (WW0JfNPk5DgcQdM0d6X6, Candidate B en v1.3.1) ; v1.3.2 « Camille Jeune QC » (45z95wv0Dv73XyT9A3RL, Essai 1, naturelle, sans pitch-shift) | Selon le forfait ElevenLabs de Pascal |
 | Phaser 3.90.0 | `vendor/phaser.min.js` | phaser.io | MIT (`vendor/PHASER-LICENSE.md`) |
 | Police Nunito | `fonts/nunito-latin-wght-normal.woff2` | Google Fonts / Fontsource | SIL OFL 1.1 (`fonts/OFL-Nunito.txt`) |
 | Pad tactile | `vendor/touch-controls/` | Module partagé des jeux PassCool (`/workspace/shared/touch-controls/` v1.0.2) | Comme le dépôt |

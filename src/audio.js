@@ -14,8 +14,9 @@ export const VOICE = {
   win:     { clips: ['win1', 'win2'], priority: 5, cooldown: 0, chance: 1 },
 };
 const VOICE_FILES = ['title_parc', 'jump1', 'jump2', 'jump3', 'collect1', 'collect2', 'pet', 'powerup', 'hurt1', 'hurt2', 'win1', 'win2'];
-const VOICE_VOL = 0.9;
-const MUSIC_VOL = 0.4, MUSIC_DUCK = 0.16, MUSIC_MENU = 0.16;
+const VOICE_VOL = 0.58; // v1.3.2: softer, sits with the music and SFX (was 0.9)
+const MUSIC_VOL = 0.4, MUSIC_DUCK = 0.26, MUSIC_MENU = 0.16; // v1.3.2: gentler duck (was 0.16)
+const DUCK_DOWN_MS = 180, DUCK_UP_MS = 450;
 
 export function createAudio({ muted }) {
   let ctx = null, master = null, unlocked = false, isMuted = muted;
@@ -37,9 +38,26 @@ export function createAudio({ muted }) {
   const now = () => performance.now() / 1000;
   const note = (cat, clip, result) => { log.push({ t: +now().toFixed(3), cat, clip: clip || null, result }); if (log.length > 200) log.shift(); };
 
-  function musicLevel() {
+  // Music volume glides to its target (HTMLMediaElement.volume has no AudioParam ramp).
+  let fadeRaf = 0, fadeFrom = MUSIC_VOL, fadeTo = MUSIC_VOL, fadeStart = 0, fadeDur = 1;
+  function musicTarget() {
     const base = menuDuck ? MUSIC_MENU : MUSIC_VOL;
-    music.volume = current ? Math.min(base, MUSIC_DUCK) : base;
+    return current ? Math.min(base, MUSIC_DUCK) : base;
+  }
+  function stepFade(t) {
+    const k = Math.min(1, (t - fadeStart) / fadeDur);
+    const e = k * k * (3 - 2 * k);
+    music.volume = Math.max(0, Math.min(1, fadeFrom + (fadeTo - fadeFrom) * e));
+    fadeRaf = k < 1 ? requestAnimationFrame(stepFade) : 0;
+    if (!fadeRaf) music.volume = fadeTo;
+  }
+  function musicLevel(immediate) {
+    const to = musicTarget();
+    if (fadeRaf) { cancelAnimationFrame(fadeRaf); fadeRaf = 0; }
+    if (immediate || Math.abs(to - music.volume) < 0.001) { music.volume = to; return; }
+    fadeFrom = music.volume; fadeTo = to; fadeStart = performance.now();
+    fadeDur = to < fadeFrom ? DUCK_DOWN_MS : DUCK_UP_MS;
+    fadeRaf = requestAnimationFrame(stepFade);
   }
   function playMusic() {
     if (unlocked && !isMuted && musicWanted && !document.hidden) music.play().catch(() => {});
@@ -124,7 +142,7 @@ export function createAudio({ muted }) {
       master.connect(ctx.destination);
       voiceGain = ctx.createGain();
       voiceGain.gain.value = VOICE_VOL;
-      voiceGain.connect(ctx.destination);
+      voiceGain.connect(ctx.destination); // dry: no filter on the voice bus
       ctx.resume().catch(() => {});
       // Play a silent buffer inside the gesture: fully unlocks output on mobile Safari/Chrome.
       const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);

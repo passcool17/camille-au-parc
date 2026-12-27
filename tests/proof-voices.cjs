@@ -103,7 +103,7 @@ async function main() {
   check('first tap on Play unlocks audio and says title_parc once', s.unlocked && s.ctx === 'running' && t.length === 1 && t[0].clip === 'title_parc', JSON.stringify({ unlocked: s.unlocked, ctx: s.ctx, loaded: s.loaded, title: t }));
   check('all 12 clips decoded', s.loaded === 12, 'loaded=' + s.loaded);
   await sleep(400);
-  check('music ducked while Camille speaks', s.musicVolume <= 0.17 || (await vs(p)).musicVolume <= 0.17, 'musicVolume=' + (await vs(p)).musicVolume);
+  check('music ducked while Camille speaks', (s.musicVolume <= 0.28 && s.musicVolume >= 0.24) || ((await vs(p)).musicVolume <= 0.28 && (await vs(p)).musicVolume >= 0.24), 'musicVolume=' + (await vs(p)).musicVolume);
   await sleep(2200);
   await p.evaluate(() => window.__game.ui.start(1));
   await sleep(800);
@@ -199,10 +199,10 @@ async function main() {
   });
   const swText = await (await p.request.get(new URL('sw.js', url).href)).text();
   if (!url.startsWith('https:')) console.log('SKIP service worker (registered on https only)');
-  else check('service worker cap-1.3.1, only that cache, 12 voice clips precached', sw.reg && sw.cap.length === 1 && sw.cap[0] === 'cap-1.3.1' && sw.cached === 12 && /cap-1\.3\.1/.test(swText), JSON.stringify(sw));
+  else check('service worker cap-1.3.2, only that cache, 12 voice clips precached', sw.reg && sw.cap.length === 1 && sw.cap[0] === 'cap-1.3.2' && sw.cached === 12 && /cap-1\.3\.2/.test(swText), JSON.stringify(sw));
   const ver = await p.evaluate(() => window.__game.version);
   const credit = await p.evaluate(() => document.getElementById('creditLine') ? document.getElementById('creditLine').textContent : '');
-  check('game version 1.3.1', ver === '1.3.1', ver + ' | ' + credit);
+  check('game version 1.3.2', ver === '1.3.2', ver + ' | ' + credit);
   check('412x915 no console errors/warnings (incl. autoplay NotAllowedError)', errs.length === 0, errs.slice(0, 5).join(' | '));
   await ctx.close();
 

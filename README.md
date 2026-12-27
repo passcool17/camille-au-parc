@@ -11,7 +11,7 @@ Remake propre de la version Grok (https://fleet-cliff-rapid-glow.grok.me).
 - Pad tactile + gros bouton Saut, clavier, manette
 - Installable (PWA), progrès sauvegardé dans le navigateur
 - Français par défaut, anglais dans Réglages
-- Voix de Camille (v1.3.0, voix mise à jour en v1.3.1) : 12 répliques ElevenLabs (Claudia – Quebec French, WW0JfNPk5DgcQdM0d6X6, eleven_v4), Candidate B (+3,5 demi-tons, rubberband), une à la fois, avec délais pour ne pas répéter
+- Voix de Camille (v1.3.2) : 12 répliques ElevenLabs « Camille Jeune QC » (45z95wv0Dv73XyT9A3RL, Essai 1, naturelle, sans pitch-shift), une à la fois, avec délais pour ne pas répéter. Mix plus doux : voix à 0,58 (au lieu de 0,9), musique baissée en douceur à 0,26 pendant une réplique (au lieu de 0,16 d'un coup), sans filtre sur la voix
 
 ## Lancer en local
 
