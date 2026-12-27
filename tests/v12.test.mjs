@@ -101,6 +101,6 @@ test('fr: narrow no-break space before : ! ? ; (never a plain space)', () => {
 
 test('sw caches v1.2 and every module the game imports', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /cap-1\.3\.0/);
+  assert.match(sw, /cap-1\.3\.1/);
   for (const f of ['src/chunks.js', 'src/zoom.js', 'src/world/sweep.js']) assert.ok(sw.includes(f), f);
 });

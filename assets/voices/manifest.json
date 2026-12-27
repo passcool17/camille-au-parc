@@ -9,7 +9,10 @@
     "gender": "female",
     "age": "young",
     "description": "A warm, confident Québécois French voice with clear articulation and a friendly, trustworthy tone. Ideal for customer service, narration, and conversational AI.",
-    "library": true
+    "library": true,
+    "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)",
+    "pitch_shift_filter": "rubberband=pitch=1.22405:formant=shifted:pitchq=quality",
+    "source_backup": "/workspace/voix/camille-au-parc/avant-candidat-b/"
   },
   "format": {
     "container": "mp3",
@@ -28,44 +31,48 @@
       "file": "title_parc.mp3",
       "category": "title",
       "text": "Camille au parc ! C'est parti !",
-      "duration_s": 1.959,
-      "size_bytes": 23867,
-      "lufs": -16.1,
-      "true_peak_dbtp": -1.27,
-      "reused_from_super_camille": false
+      "duration_s": 1.985,
+      "size_bytes": 24181,
+      "lufs": -16.02,
+      "true_peak_dbtp": -1.57,
+      "reused_from_super_camille": false,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     },
     {
       "key": "jump1",
       "file": "jump1.mp3",
       "category": "jump",
       "text": "Hop !",
-      "duration_s": 0.731,
-      "size_bytes": 9134,
-      "lufs": -16.4,
-      "true_peak_dbtp": -2.04,
-      "reused_from_super_camille": true
+      "duration_s": 0.627,
+      "size_bytes": 7880,
+      "lufs": -16.0,
+      "true_peak_dbtp": -1.59,
+      "reused_from_super_camille": true,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     },
     {
       "key": "jump2",
       "file": "jump2.mp3",
       "category": "jump",
       "text": "Youhou !",
-      "duration_s": 1.149,
-      "size_bytes": 14150,
-      "lufs": -16.5,
-      "true_peak_dbtp": -4.41,
-      "reused_from_super_camille": true
+      "duration_s": 1.123,
+      "size_bytes": 13836,
+      "lufs": -16.05,
+      "true_peak_dbtp": -2.9,
+      "reused_from_super_camille": true,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     },
     {
       "key": "jump3",
       "file": "jump3.mp3",
       "category": "jump",
       "text": "Wouah, trop haut !",
-      "duration_s": 1.907,
-      "size_bytes": 23240,
-      "lufs": -16.4,
-      "true_peak_dbtp": -1.94,
-      "reused_from_super_camille": true
+      "duration_s": 1.959,
+      "size_bytes": 23867,
+      "lufs": -16.03,
+      "true_peak_dbtp": -1.68,
+      "reused_from_super_camille": true,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     },
     {
       "key": "collect1",
@@ -74,9 +81,10 @@
       "text": "Miam !",
       "duration_s": 1.149,
       "size_bytes": 14150,
-      "lufs": -16,
-      "true_peak_dbtp": -1,
-      "reused_from_super_camille": false
+      "lufs": -16.01,
+      "true_peak_dbtp": -1.58,
+      "reused_from_super_camille": false,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     },
     {
       "key": "collect2",
@@ -85,9 +93,10 @@
       "text": "Super !",
       "duration_s": 1.149,
       "size_bytes": 14150,
-      "lufs": -16.5,
-      "true_peak_dbtp": -1.84,
-      "reused_from_super_camille": false
+      "lufs": -15.98,
+      "true_peak_dbtp": -1.62,
+      "reused_from_super_camille": false,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     },
     {
       "key": "pet",
@@ -96,9 +105,10 @@
       "text": "Coucou ! Trop mignon !",
       "duration_s": 2.194,
       "size_bytes": 26688,
-      "lufs": -16,
-      "true_peak_dbtp": -1.14,
-      "reused_from_super_camille": false
+      "lufs": -15.96,
+      "true_peak_dbtp": -1.66,
+      "reused_from_super_camille": false,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     },
     {
       "key": "powerup",
@@ -107,42 +117,46 @@
       "text": "On y va !",
       "duration_s": 0.784,
       "size_bytes": 9761,
-      "lufs": -16,
-      "true_peak_dbtp": -1.32,
-      "reused_from_super_camille": false
+      "lufs": -15.99,
+      "true_peak_dbtp": -1.85,
+      "reused_from_super_camille": false,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     },
     {
       "key": "hurt1",
       "file": "hurt1.mp3",
       "category": "hurt",
       "text": "Aïe !",
-      "duration_s": 0.94,
-      "size_bytes": 11642,
-      "lufs": -16.5,
-      "true_peak_dbtp": -2.16,
-      "reused_from_super_camille": true
+      "duration_s": 0.914,
+      "size_bytes": 11328,
+      "lufs": -15.97,
+      "true_peak_dbtp": -3.1,
+      "reused_from_super_camille": true,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     },
     {
       "key": "hurt2",
       "file": "hurt2.mp3",
       "category": "hurt",
       "text": "Oups !",
-      "duration_s": 0.836,
-      "size_bytes": 10388,
-      "lufs": -16.5,
-      "true_peak_dbtp": -1.8,
-      "reused_from_super_camille": true
+      "duration_s": 0.862,
+      "size_bytes": 10702,
+      "lufs": -15.98,
+      "true_peak_dbtp": -1.68,
+      "reused_from_super_camille": true,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     },
     {
       "key": "win1",
       "file": "win1.mp3",
       "category": "win",
       "text": "Oui ! Victoire !",
-      "duration_s": 2.011,
-      "size_bytes": 24494,
-      "lufs": -16,
-      "true_peak_dbtp": -1.27,
-      "reused_from_super_camille": true
+      "duration_s": 2.038,
+      "size_bytes": 24808,
+      "lufs": -15.99,
+      "true_peak_dbtp": -1.43,
+      "reused_from_super_camille": true,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     },
     {
       "key": "win2",
@@ -151,9 +165,11 @@
       "text": "Génial ! On a réussi !",
       "duration_s": 2.168,
       "size_bytes": 26375,
-      "lufs": -16.4,
-      "true_peak_dbtp": -1.81,
-      "reused_from_super_camille": true
+      "lufs": -15.98,
+      "true_peak_dbtp": -1.62,
+      "reused_from_super_camille": true,
+      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
     }
-  ]
+  ],
+  "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
 }

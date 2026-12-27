@@ -199,10 +199,10 @@ async function main() {
   });
   const swText = await (await p.request.get(new URL('sw.js', url).href)).text();
   if (!url.startsWith('https:')) console.log('SKIP service worker (registered on https only)');
-  else check('service worker cap-1.3.0, only that cache, 12 voice clips precached', sw.reg && sw.cap.length === 1 && sw.cap[0] === 'cap-1.3.0' && sw.cached === 12 && /cap-1\.3\.0/.test(swText), JSON.stringify(sw));
+  else check('service worker cap-1.3.1, only that cache, 12 voice clips precached', sw.reg && sw.cap.length === 1 && sw.cap[0] === 'cap-1.3.1' && sw.cached === 12 && /cap-1\.3\.1/.test(swText), JSON.stringify(sw));
   const ver = await p.evaluate(() => window.__game.version);
   const credit = await p.evaluate(() => document.getElementById('creditLine') ? document.getElementById('creditLine').textContent : '');
-  check('game version 1.3.0', ver === '1.3.0', ver + ' | ' + credit);
+  check('game version 1.3.1', ver === '1.3.1', ver + ' | ' + credit);
   check('412x915 no console errors/warnings (incl. autoplay NotAllowedError)', errs.length === 0, errs.slice(0, 5).join(' | '));
   await ctx.close();
 
