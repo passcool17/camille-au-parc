@@ -11,6 +11,7 @@ Remake propre de la version Grok (https://fleet-cliff-rapid-glow.grok.me).
 - Pad tactile + gros bouton Saut, clavier, manette
 - Installable (PWA), progrès sauvegardé dans le navigateur
 - Français par défaut, anglais dans Réglages
+- Voix de Camille (v1.3.0) : 12 répliques ElevenLabs (Claudia – Quebec French, WW0JfNPk5DgcQdM0d6X6, eleven_v4), une à la fois, avec délais pour ne pas répéter
 
 ## Lancer en local
 
@@ -27,6 +28,7 @@ python3 -m http.server 8765
 node --test tests/*.test.mjs          # niveaux, sauvegarde, fantôme, pad, plans, recyclage, zoom, tremplin, textes
 node tests/e2e.cjs <url> [--shots dossier]   # Playwright : 412x915 et 915x412 (playwright-core + Chrome)
 node tests/proof-v12.cjs <url> [secondes]    # raccords des textures + mémoire sur une longue course
+node tests/proof-voices.cjs <url>            # v1.3.0 : voix de Camille (déclencheurs, délais, sourdine, déblocage audio)
 ```
 
 ## Structure

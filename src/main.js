@@ -88,7 +88,7 @@ app.lighten = (fps) => {
 
 app.audio = createAudio({ muted: save.muted });
 const gesture = () => app.audio.unlock();
-window.addEventListener('pointerdown', gesture, { once: false, passive: true });
+for (const ev of ['pointerdown', 'touchstart', 'keydown']) window.addEventListener(ev, gesture, { passive: true });
 app.controls = createControls({
   padEl: document.getElementById('joyL'),
   jumpEl: document.getElementById('bJump'),

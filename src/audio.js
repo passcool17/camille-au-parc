@@ -1,33 +1,143 @@
-// Sound: nothing before the first gesture. Music = streamed <audio> (low memory), SFX = tiny Web Audio synth.
+// Sound: nothing before the first gesture. Music = streamed <audio>, SFX = tiny Web Audio synth,
+// Camille's voice (v1.3.0) = decoded MP3s on one voice channel (one clip at a time, cooldowns, priorities).
+
+// Voice rules (v1.3.0). priority: a clip only cuts another one with a LOWER priority; otherwise it is skipped.
+// cooldown: seconds since the last clip of the same category started. chance: probability to speak.
+export const VOICE = {
+  title:   { clips: ['title_parc'], priority: 3, cooldown: 0,   chance: 1 },
+  jump:    { clips: ['jump1', 'jump2'], priority: 1, cooldown: 2.5, chance: 0.4 },
+  high:    { clips: ['jump3'], priority: 1, cooldown: 2.5, chance: 0.75, group: 'jump' },
+  collect: { clips: ['collect1', 'collect2'], priority: 1, cooldown: 3.0, chance: 0.5 },
+  pet:     { clips: ['pet'], priority: 2, cooldown: 4.0, chance: 1 },
+  powerup: { clips: ['powerup'], priority: 3, cooldown: 2.0, chance: 1 },
+  hurt:    { clips: ['hurt1', 'hurt2'], priority: 4, cooldown: 1.8, chance: 1 },
+  win:     { clips: ['win1', 'win2'], priority: 5, cooldown: 0, chance: 1 },
+};
+const VOICE_FILES = ['title_parc', 'jump1', 'jump2', 'jump3', 'collect1', 'collect2', 'pet', 'powerup', 'hurt1', 'hurt2', 'win1', 'win2'];
+const VOICE_VOL = 0.9;
+const MUSIC_VOL = 0.4, MUSIC_DUCK = 0.16, MUSIC_MENU = 0.16;
+
 export function createAudio({ muted }) {
   let ctx = null, master = null, unlocked = false, isMuted = muted;
+  let menuDuck = false;
   const music = new Audio();
   music.src = 'assets/audio/eyes-of-the-lynx.mp3';
   music.loop = true;
   music.preload = 'none';
-  music.volume = 0.4;
+  music.volume = MUSIC_VOL;
   let musicWanted = false;
 
-  function playMusic() { if (unlocked && !isMuted && musicWanted && !document.hidden) music.play().catch(() => {}); }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) music.pause(); else playMusic(); if (ctx) (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); });
+  // ---------- voice channel ----------
+  const buffers = {};
+  let voiceGain = null, voiceSrc = null, current = null; // current = { cat, prio, clip }
+  let loading = null, titleSaid = false, pendingTitle = false;
+  const lastAt = {};   // cooldown group -> time (s)
+  const lastClip = {}; // category -> last clip name
+  const log = [];      // test hook: every decision
+  const now = () => performance.now() / 1000;
+  const note = (cat, clip, result) => { log.push({ t: +now().toFixed(3), cat, clip: clip || null, result }); if (log.length > 200) log.shift(); };
+
+  function musicLevel() {
+    const base = menuDuck ? MUSIC_MENU : MUSIC_VOL;
+    music.volume = current ? Math.min(base, MUSIC_DUCK) : base;
+  }
+  function playMusic() {
+    if (unlocked && !isMuted && musicWanted && !document.hidden) music.play().catch(() => {});
+  }
+  function stopVoice(reason) {
+    if (voiceSrc) { try { voiceSrc.onended = null; voiceSrc.stop(); } catch (_) {} voiceSrc = null; }
+    if (current) note(current.cat, current.clip, reason || 'stopped');
+    current = null;
+    musicLevel();
+  }
+  function loadVoices() {
+    if (loading || !ctx) return loading;
+    loading = Promise.all(VOICE_FILES.map(async (name) => {
+      try {
+        const r = await fetch('assets/voices/' + name + '.mp3');
+        if (!r.ok) return;
+        const data = await r.arrayBuffer();
+        buffers[name] = await new Promise((res, rej) => { const p = ctx.decodeAudioData(data, res, rej); if (p && p.then) p.then(res, rej); });
+      } catch (_) { /* a missing clip is simply skipped */ }
+    })).then(() => {
+      if (pendingTitle) { pendingTitle = false; sayTitle(); }
+    });
+    return loading;
+  }
+  function pick(cat, list) {
+    if (list.length === 1) return list[0];
+    const opts = list.filter((c) => c !== lastClip[cat] && buffers[c]);
+    const pool = opts.length ? opts : list.filter((c) => buffers[c]);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  function startClip(cat, rule, clip) {
+    const src = ctx.createBufferSource();
+    src.buffer = buffers[clip]; src.__voice = true;
+    src.connect(voiceGain);
+    src.onended = () => { if (voiceSrc === src) { voiceSrc = null; current = null; musicLevel(); } };
+    voiceSrc = src; current = { cat, prio: rule.priority, clip };
+    lastClip[cat] = clip;
+    lastAt[rule.group || cat] = now();
+    try { src.start(); } catch (_) { voiceSrc = null; current = null; }
+    musicLevel();
+    note(cat, clip, 'play');
+  }
+  /** Try to say a line of category cat. Returns true if a clip started. */
+  function voice(cat) {
+    const rule = VOICE[cat];
+    if (!rule) return false;
+    if (!unlocked || !ctx) { note(cat, null, 'locked'); return false; }
+    if (isMuted) { note(cat, null, 'muted'); return false; }
+    if (document.hidden) { note(cat, null, 'hidden'); return false; }
+    const group = rule.group || cat;
+    if (rule.cooldown && lastAt[group] != null && now() - lastAt[group] < rule.cooldown) { note(cat, null, 'cooldown'); return false; }
+    if (current && rule.priority <= current.prio) { note(cat, null, 'busy'); return false; }
+    if (rule.chance < 1 && Math.random() >= rule.chance) { note(cat, null, 'chance'); return false; }
+    const clip = pick(cat, rule.clips);
+    if (!clip || !buffers[clip]) { note(cat, null, 'notloaded'); return false; }
+    if (current) stopVoice('interrupted');
+    startClip(cat, rule, clip);
+    return true;
+  }
+  /** Title line: once per page load, after the first gesture, never before. */
+  function sayTitle() {
+    if (titleSaid) return false;
+    if (!unlocked) return false;
+    if (!buffers.title_parc) { if (loading) pendingTitle = true; return false; }
+    titleSaid = true;
+    return voice('title');
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { music.pause(); stopVoice('hidden'); }
+    else playMusic();
+    if (ctx) (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {});
+  });
 
   function unlock() {
-    if (unlocked) return;
+    if (unlocked) { if (ctx && ctx.state === 'suspended' && !document.hidden) ctx.resume().catch(() => {}); return; }
+    unlocked = true;
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       master = ctx.createGain();
       master.gain.value = isMuted ? 0 : 0.7;
       master.connect(ctx.destination);
+      voiceGain = ctx.createGain();
+      voiceGain.gain.value = VOICE_VOL;
+      voiceGain.connect(ctx.destination);
       ctx.resume().catch(() => {});
+      // Play a silent buffer inside the gesture: fully unlocks output on mobile Safari/Chrome.
+      const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);
+      loadVoices();
     } catch (_) { ctx = null; }
-    unlocked = true;
     playMusic();
   }
 
   function tone(type, f0, f1, dur, vol = 0.2, delay = 0) {
     if (!ctx || isMuted) return;
     const t = ctx.currentTime + delay;
-    const o = ctx.createOscillator(), g = ctx.createGain();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
     o.type = type;
     o.frequency.setValueAtTime(f0, t);
     if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
@@ -60,13 +170,13 @@ export function createAudio({ muted }) {
     shield: () => { tone('triangle', 600, 1300, 0.2, 0.14); tone('sine', 1300, 1700, 0.25, 0.08, 0.08); },
     power: () => notes([523, 659, 784, 1047]),
     life: () => notes([523, 659, 784, 1047, 1319, 1568], 'sine', 0.07),
-    checkpoint: () => notes([660, 990], 'triangle', 0.1, 0.14),
+    checkpoint: () => notes([660, 990]),
     pet: () => { tone('sine', 1200, 1700, 0.09, 0.08); tone('sine', 1300, 1800, 0.09, 0.08, 0.12); },
-    boing: () => { tone('sine', 160, 560, 0.28, 0.2); },
+    boing: () => tone('sine', 160, 560, 0.28, 0.2),
     grab: () => noise(0.05, 0.14, 2500, 2),
     whoosh: () => noise(0.28, 0.12, 900, 0.5),
-    win: () => { notes([523, 659, 784, 1047, 784, 1047, 1319], 'triangle', 0.11, 0.16); },
-    over: () => notes([523, 440, 392, 262], 'triangle', 0.16, 0.14),
+    win: () => notes([523, 659, 784, 1047, 784, 1047, 1319]),
+    over: () => notes([523, 440, 392, 262]),
     ui: () => tone('sine', 700, 900, 0.05, 0.08),
   };
 
@@ -77,12 +187,20 @@ export function createAudio({ muted }) {
     setMuted(m) {
       isMuted = m;
       if (master) master.gain.value = m ? 0 : 0.7;
-      if (m) music.pause(); else playMusic();
+      if (m) { music.pause(); stopVoice('muted'); } else playMusic();
     },
     music(on) { musicWanted = on; if (on) playMusic(); else music.pause(); },
-    duck(v) { music.volume = v ? 0.16 : 0.4; },
+    duck(v) { menuDuck = !!v; musicLevel(); },
     sfx(name, arg) { try { SFX[name] && SFX[name](arg); } catch (_) {} },
-    vibrate(ms) { if (!isMuted && navigator.vibrate) try { navigator.vibrate(ms); } catch (_) {} },
+    voice,
+    sayTitle,
+    stopVoice,
+    vibrate(ms) { if (!isMuted && navigator.vibrate) { try { navigator.vibrate(ms); } catch (_) {} } },
     get musicEl() { return music; },
+    // Test hook (tests/proof-voices.cjs)
+    voiceState() {
+      return { unlocked, muted: isMuted, ctx: ctx ? ctx.state : null, loaded: Object.keys(buffers).length, current: current ? { ...current } : null,
+        titleSaid, musicVolume: music.volume, log: log.slice() };
+    },
   };
 }

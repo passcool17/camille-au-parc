@@ -1,0 +1,159 @@
+{
+  "voice": {
+    "tool": "ElevenLabs",
+    "model": "eleven_v4",
+    "language_code": "fr",
+    "voice_id": "WW0JfNPk5DgcQdM0d6X6",
+    "voice_name": "Claudia – Quebec French",
+    "accent": "fr-quebec",
+    "gender": "female",
+    "age": "young",
+    "description": "A warm, confident Québécois French voice with clear articulation and a friendly, trustworthy tone. Ideal for customer service, narration, and conversational AI.",
+    "library": true
+  },
+  "format": {
+    "container": "mp3",
+    "channels": 1,
+    "sample_rate_hz": 44100,
+    "bit_rate_kbps": 96,
+    "loudness_lufs": -16,
+    "true_peak_max_dbtp": -1,
+    "head_silence_ms": 30,
+    "tail_silence_ms": 60,
+    "robotic_filter": false
+  },
+  "clips": [
+    {
+      "key": "title_parc",
+      "file": "title_parc.mp3",
+      "category": "title",
+      "text": "Camille au parc ! C'est parti !",
+      "duration_s": 1.959,
+      "size_bytes": 23867,
+      "lufs": -16.1,
+      "true_peak_dbtp": -1.27,
+      "reused_from_super_camille": false
+    },
+    {
+      "key": "jump1",
+      "file": "jump1.mp3",
+      "category": "jump",
+      "text": "Hop !",
+      "duration_s": 0.731,
+      "size_bytes": 9134,
+      "lufs": -16.4,
+      "true_peak_dbtp": -2.04,
+      "reused_from_super_camille": true
+    },
+    {
+      "key": "jump2",
+      "file": "jump2.mp3",
+      "category": "jump",
+      "text": "Youhou !",
+      "duration_s": 1.149,
+      "size_bytes": 14150,
+      "lufs": -16.5,
+      "true_peak_dbtp": -4.41,
+      "reused_from_super_camille": true
+    },
+    {
+      "key": "jump3",
+      "file": "jump3.mp3",
+      "category": "jump",
+      "text": "Wouah, trop haut !",
+      "duration_s": 1.907,
+      "size_bytes": 23240,
+      "lufs": -16.4,
+      "true_peak_dbtp": -1.94,
+      "reused_from_super_camille": true
+    },
+    {
+      "key": "collect1",
+      "file": "collect1.mp3",
+      "category": "collect",
+      "text": "Miam !",
+      "duration_s": 1.149,
+      "size_bytes": 14150,
+      "lufs": -16,
+      "true_peak_dbtp": -1,
+      "reused_from_super_camille": false
+    },
+    {
+      "key": "collect2",
+      "file": "collect2.mp3",
+      "category": "collect",
+      "text": "Super !",
+      "duration_s": 1.149,
+      "size_bytes": 14150,
+      "lufs": -16.5,
+      "true_peak_dbtp": -1.84,
+      "reused_from_super_camille": false
+    },
+    {
+      "key": "pet",
+      "file": "pet.mp3",
+      "category": "pet",
+      "text": "Coucou ! Trop mignon !",
+      "duration_s": 2.194,
+      "size_bytes": 26688,
+      "lufs": -16,
+      "true_peak_dbtp": -1.14,
+      "reused_from_super_camille": false
+    },
+    {
+      "key": "powerup",
+      "file": "powerup.mp3",
+      "category": "powerup",
+      "text": "On y va !",
+      "duration_s": 0.784,
+      "size_bytes": 9761,
+      "lufs": -16,
+      "true_peak_dbtp": -1.32,
+      "reused_from_super_camille": false
+    },
+    {
+      "key": "hurt1",
+      "file": "hurt1.mp3",
+      "category": "hurt",
+      "text": "Aïe !",
+      "duration_s": 0.94,
+      "size_bytes": 11642,
+      "lufs": -16.5,
+      "true_peak_dbtp": -2.16,
+      "reused_from_super_camille": true
+    },
+    {
+      "key": "hurt2",
+      "file": "hurt2.mp3",
+      "category": "hurt",
+      "text": "Oups !",
+      "duration_s": 0.836,
+      "size_bytes": 10388,
+      "lufs": -16.5,
+      "true_peak_dbtp": -1.8,
+      "reused_from_super_camille": true
+    },
+    {
+      "key": "win1",
+      "file": "win1.mp3",
+      "category": "win",
+      "text": "Oui ! Victoire !",
+      "duration_s": 2.011,
+      "size_bytes": 24494,
+      "lufs": -16,
+      "true_peak_dbtp": -1.27,
+      "reused_from_super_camille": true
+    },
+    {
+      "key": "win2",
+      "file": "win2.mp3",
+      "category": "win",
+      "text": "Génial ! On a réussi !",
+      "duration_s": 2.168,
+      "size_bytes": 26375,
+      "lufs": -16.4,
+      "true_peak_dbtp": -1.81,
+      "reused_from_super_camille": true
+    }
+  ]
+}

@@ -87,6 +87,7 @@ export function createUI(app) {
   function start(level) {
     app.audio.unlock();
     app.audio.music(true);
+    app.audio.sayTitle();
     const duo = S.duo && !app.touchOnly;
     current = { level, diff: S.diff, duo };
     const ghost = duo ? null : loadGhost(level, S.diff);

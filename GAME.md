@@ -1,6 +1,6 @@
 # GAME.md — Camille au parc
 
-Version **1.2.2** (2026-12-10, correctifs du test QA de la v1.2.1 : tremplin, qualité auto, panneaux courts, troncs, cadrage). Moteur : Phaser 3.90.0 (Arcade Physics), sans build.
+Version **1.3.0** (2026-12-27, voix de Camille : 12 répliques ElevenLabs). Version précédente : 1.2.2 (2026-12-10, correctifs du test QA de la v1.2.1 : tremplin, qualité auto, panneaux courts, troncs, cadrage). Moteur : Phaser 3.90.0 (Arcade Physics), sans build.
 
 ## Concept
 
@@ -59,6 +59,29 @@ La v1.1 (2 chemins, bouton Allée) est retirée : le jeu revient au gameplay de 
 - **Cadrage** (v1.2.2) : on montre ~340 px de monde en largeur (500 avant) et 460 en hauteur (560 avant) ; Camille passe de ~10 % à ~14,5 % de la hauteur de l'écran en portrait et ~19 % en paysage ; la bande de commandes est plus mince (portrait 150–195 px au lieu de 170–250) et le sol n'est qu'à 30 px du bord des commandes (70 avant) : la terre en bas est environ 25 % plus basse. La vidéo montre ~23 %.
 - **Panneaux en paysage court** (v1.2.2) : sous 440 px de haut, le Titre passe en 2 colonnes et les Réglages se resserrent ; rien ne défile jusqu'à 360 px de haut.
 
+## Voix de Camille (v1.3.0)
+
+12 répliques d'ElevenLabs (voix « Claudia – Quebec French », identifiant WW0JfNPk5DgcQdM0d6X6, modèle eleven_v4, accent québécois), mono 44,1 kHz, 96 kbps, normalisées à -16 LUFS, dans `assets/voices/` (+ `manifest.json` de Voix : texte, durée, niveau). Un seul canal de voix (`src/audio.js`) : une seule réplique à la fois.
+
+| Réplique | Texte | Déclencheur | Délai minimum | Chance | Priorité |
+|---|---|---|---|---|---|
+| `title_parc` | Camille au parc ! C'est parti ! | premier départ de niveau (Jouer, liste des niveaux, Rejouer, Suivant…), une seule fois par chargement de page, après le premier geste | — | 100 % | 3 |
+| `jump1`, `jump2` | Hop ! / Youhou ! | saut normal (sans répéter la même deux fois de suite) | 2,5 s (commun avec jump3) | 40 % | 1 |
+| `jump3` | Wouah, trop haut ! | double saut (plume), tremplin, bascule | 2,5 s (commun avec jump) | 75 % | 1 |
+| `collect1`, `collect2` | Miam ! / Super ! | melon ramassé | 3,0 s | 50 % | 1 |
+| `pet` | Coucou ! Trop mignon ! | Camille caresse un chat ou un chien du parc (événement « pet » existant) | 4,0 s | 100 % | 2 |
+| `powerup` | On y va ! | planche à roulettes, gland, trèfle ou plume ramassé | 2,0 s | 100 % | 3 |
+| `hurt1`, `hurt2` | Aïe ! / Oups ! | touchée par un ennemi (hérisson…) ou chute dans un trou | 1,8 s | 100 % | 4 |
+| `win1`, `win2` | Oui ! Victoire ! / Génial ! On a réussi ! | niveau réussi | — | 100 % | 5 |
+
+- Priorités : une réplique ne coupe que celle qui a une priorité plus basse ; sinon elle est sautée. Donc « touchée » coupe saut, melon et caresse ; « victoire » coupe tout.
+- Rien avant le premier geste (pointerdown, touchstart ou touche) : le contexte audio est créé et débloqué là, puis les 12 fichiers sont décodés. Si la réplique du titre arrive avant la fin du décodage, elle attend et part ensuite.
+- Son coupé (bouton Son ou Réglages) : aucune voix ne part, et la réplique en cours s'arrête tout de suite. Onglet caché : la voix s'arrête.
+- Volume de la voix 0,9 ; la musique baisse à 0,16 pendant une réplique puis revient à 0,4.
+- Les répliques sont en français, même si le jeu est en anglais.
+- Service worker `cap-1.3.0` : les 12 MP3 (~210 Ko) sont mis en cache à l'installation et servis depuis le cache (la musique reste hors cache).
+- Preuve : `tests/proof-voices.cjs <url>`.
+
 ## Contrôles
 
 | Action | Téléphone | Clavier J1 | Clavier J2 (duo) | Manette |
@@ -99,7 +122,14 @@ Un pouvoir ramassé réapparaît après 12 s.
 
 Finir un niveau ouvre le suivant. Étoiles selon le temps.
 
-## État (v1.2.2)
+## État (v1.3.0)
+
+- Voix de Camille (Claudia – Quebec French) : en local, `tests/proof-voices.cjs` 24/24 (12 MP3 en HTTP 200, rien avant le premier geste, `title_parc` une fois au premier départ, délais et priorités respectés, jamais deux voix en même temps, la sourdine coupe et bloque la voix, console propre).
+- Camille bloquée (signalé par Pascal) : cause trouvée. Un tremplin, une bascule, une rampe, un écrasement, un coup ou un saut de balançoire pose `launchLock = t + délai` (`src/world/player.js`, `launch()`), ce qui bloque le contrôle horizontal pendant ce court délai. Après une chute dans un trou, `checkFalls` rappelle `p.reset()` (`src/game.js`), qui remettait l'horloge `t` de Camille à 0 sans effacer `launchLock`. Le contrôle restait donc bloqué jusqu'à ce que `t` rattrape l'ancienne valeur, soit à peu près le temps joué depuis le début du niveau. Camille restait immobile au point de contrôle (fanion vert). Correctif : `reset()` remet `launchLock = 0` et libère la balançoire si Camille y était. Preuve : `tests/proof-stuck.cjs`, échec sans le correctif (Camille ne bouge pas, moved=0, en portrait, paysage et ordinateur), réussite avec (4 scénarios sur 4).
+- Non-régression locale : unitaires 47/47 ; e2e 81/82 puis 80/82, pad 4 directions OK en portrait et paysage ; les échecs sont le contrôle du zoom d'intro, qui attend le gros plan immobile (`still` 0,55–0,65 s au lieu de 0,8 s) sur une box très chargée (charge ~33), sans lien avec ce changement.
+- Pas encore testé : vrai Galaxy S20 FE, voix à l'oreille.
+
+## État (v1.2.2, historique)
 
 Fonctionne (testé en Chrome sans tête, 412x915 et 915x412) : 8 plans + ciel, troncs, lianes et herbe d'avant-plan sur une 3e caméra, fondu des troncs sur Camille, recyclage (nombre d'objets constant), zoom d'intro / immobile / skate, les 5 niveaux, pad 4 directions dans le bon sens, bouton Saut, clavier, écrasement d'oie, melons, fin de niveau, fantôme (format v3 ; anciennes clés v1/v2 effacées au démarrage), panneaux de fin et de réglages entiers en paysage, icône melon collée à son nombre, espaces fines en français, bouton plein écran, rotation, console propre.
 
@@ -121,6 +151,7 @@ Qualité auto : Réglages → Graphismes : Auto / Élevés / Légers.
 | Musique « Eyes of the Lynx (Arcade Mix) » | `assets/audio/eyes-of-the-lynx.mp3` | Morceau Suno de passcool17 (id f950b1ed…, créé 2026-09-04), repris du jeu d'origine, réencodé 96 kbps | Selon le forfait Suno de Pascal au moment de la création (forfait payant : usage commercial permis ; gratuit : non commercial) |
 | Décor pixel art (ciel, nuages, montagnes, pics, sapins, collines, arbres, buissons, sol, herbe, troncs, lianes, balançoire, bascule, rampe, panneaux, etc.) | `src/textures.js` | Dessiné en code pour ce jeu, d'après la vidéo d'asynkimo (référence de style seulement, aucune image copiée) | Comme le dépôt |
 | Effets sonores | `src/audio.js` | Synthétisés en Web Audio pour ce jeu | Comme le dépôt |
+| Voix de Camille (12 répliques, v1.3.0) | `assets/voices/*.mp3` | Générées par le bot Voix avec ElevenLabs (voix « Claudia – Quebec French », WW0JfNPk5DgcQdM0d6X6, eleven_v4) | Selon le forfait ElevenLabs de Pascal |
 | Phaser 3.90.0 | `vendor/phaser.min.js` | phaser.io | MIT (`vendor/PHASER-LICENSE.md`) |
 | Police Nunito | `fonts/nunito-latin-wght-normal.woff2` | Google Fonts / Fontsource | SIL OFL 1.1 (`fonts/OFL-Nunito.txt`) |
 | Pad tactile | `vendor/touch-controls/` | Module partagé des jeux PassCool (`/workspace/shared/touch-controls/` v1.0.2) | Comme le dépôt |
@@ -133,5 +164,5 @@ Corriger le pad seulement dans le module partagé, puis recopier.
 - Classement des fantômes entre amis (lien partageable)
 - Niveau d'hiver (neige, glissade)
 - Duo sur téléphone (deux pads, écran paysage)
-- Voix de Camille (bot Voix), musique par niveau
+- Musique par niveau
 - Cache de la musique pour le hors-ligne (option)

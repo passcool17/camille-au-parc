@@ -491,6 +491,7 @@ export class GameScene extends Phaser.Scene {
     this.fx.burst('confetti', this.level.goal, groundAt(this.level, this.level.goal) - 80, 60);
     this.fx.shake(0.2);
     this.app.audio.sfx('win');
+    this.app.audio.voice('win');
     const time = this.time;
     const par = this.level.par.map((v) => v * this.diff.parMul);
     const stars = time <= par[1] ? 3 : time <= par[0] ? 2 : 1;
@@ -586,19 +587,19 @@ export class GameScene extends Phaser.Scene {
     for (const e of ev) {
       const p = e.p;
       switch (e.type) {
-        case 'jump': fx.burst('dust', p.x, p.y, 5); A.sfx('jump'); break;
-        case 'airjump': fx.burst('spark', p.x, p.y - 20, 8); A.sfx('jump2'); break;
+        case 'jump': fx.burst('dust', p.x, p.y, 5); A.sfx('jump'); A.voice('jump'); break;
+        case 'airjump': fx.burst('spark', p.x, p.y - 20, 8); A.sfx('jump2'); A.voice('high'); break;
         case 'land': if (e.v > 520) { fx.burst('dust', p.x, p.y, 8); fx.shake(0.1); A.sfx('land'); } break;
-        case 'melon': fx.burst('juice', e.x, e.y, 12); A.sfx('melon', this.collected); this.popup(e.x, e.y - 30, '+' + SCORE.melon, '#ffe08a'); break;
+        case 'melon': fx.burst('juice', e.x, e.y, 12); A.sfx('melon', this.collected); A.voice('collect'); this.popup(e.x, e.y - 30, '+' + SCORE.melon, '#ffe08a'); break;
         case 'stomp': fx.burst('stars', e.x, e.y, 10); fx.shake(0.28); fx.hitStop(55); A.sfx('stomp', this.combo); this.popup(e.x, e.y - 20, (this.combo > 1 ? 'x' + this.combo + ' ' : '') + '+' + e.pts, '#ffd25e'); break;
-        case 'hurt': fx.shake(0.55); fx.hitStop(90); A.sfx('hurt'); A.vibrate(60); break;
-        case 'fall': fx.shake(0.4); A.sfx('hurt'); A.vibrate(60); break;
+        case 'hurt': fx.shake(0.55); fx.hitStop(90); A.sfx('hurt'); A.voice('hurt'); A.vibrate(60); break;
+        case 'fall': fx.shake(0.4); A.sfx('hurt'); A.voice('hurt'); A.vibrate(60); break;
         case 'shield': fx.burst('spark', e.x, e.y - 30, 14); fx.shake(0.25); A.sfx('shield'); this.game.events.emit('toast', 'shieldBreak'); break;
-        case 'power': fx.burst('spark', e.x, e.y, 16); A.sfx('power'); this.game.events.emit('power', e.kind); break;
+        case 'power': fx.burst('spark', e.x, e.y, 16); A.sfx('power'); A.voice('powerup'); this.game.events.emit('power', e.kind); break;
         case 'life': fx.burst('hearts', e.x, e.y, 10); A.sfx('life'); this.game.events.emit('toast', 'extraLife'); break;
         case 'checkpoint': fx.burst('confetti', e.x, e.y, 14); A.sfx('checkpoint'); this.game.events.emit('toast', 'checkpoint'); break;
-        case 'pet': fx.burst('hearts', e.x, e.y, 6); A.sfx('pet'); this.popup(e.x, e.y - 20, '♥ +' + SCORE.pet, '#ffb3cf'); break;
-        case 'spring': case 'seesaw': fx.burst('dust', p.x, p.y, 8); A.sfx('boing'); fx.shake(0.12); break;
+        case 'pet': fx.burst('hearts', e.x, e.y, 6); A.sfx('pet'); A.voice('pet'); this.popup(e.x, e.y - 20, '♥ +' + SCORE.pet, '#ffb3cf'); break;
+        case 'spring': case 'seesaw': fx.burst('dust', p.x, p.y, 8); A.sfx('boing'); fx.shake(0.12); A.voice('high'); break;
         case 'ramp': fx.burst('dust', p.x, p.y, 8); A.sfx(e.big ? 'boing' : 'jump'); if (e.big) { this.score += SCORE.trick; fx.burst('stars', p.x, p.y - 40, 8); this.popup(p.x, p.y - 140, '+' + SCORE.trick, '#ffb547'); } break;
         case 'grab': A.sfx('grab'); break;
         case 'swingJump': A.sfx('whoosh'); fx.burst('spark', p.x, p.y - 30, 6); break;

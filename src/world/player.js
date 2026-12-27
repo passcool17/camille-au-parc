@@ -36,8 +36,10 @@ export class Player {
     this.animT = 0;
     this.frameIdx = 0;
     this.invuln = 0;
+    if (this.swing) this.swing.rider = null; // respawn while riding: free the seat
     this.swing = null;
     this.swingCool = 0;
+    this.launchLock = 0; // v1.3.0: t restarts at 0, an old lock would freeze horizontal control
     this.wasGround = true;
     this.prevFeet = y; // teleport: no fake fall through a spring/seesaw band
     this.jumpHeldPrev = false;
