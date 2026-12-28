@@ -1,6 +1,6 @@
 # GAME.md — Camille au parc
 
-Version **1.3.2** (2026-12-27, voix de Camille Essai 1 « Camille Jeune QC », naturelle, sans pitch-shift ; mix de voix plus doux). Version précédente : 1.3.1 (2026-12-27, voix de Camille Candidate B : +3,5 demi-tons, rubberband). Version précédente : 1.3.0 (2026-12-27, voix de Camille : 12 répliques ElevenLabs, correctif Camille bloquée). Version précédente : 1.2.2 (2026-12-10, correctifs du test QA de la v1.2.1 : tremplin, qualité auto, panneaux courts, troncs, cadrage). Moteur : Phaser 3.90.0 (Arcade Physics), sans build.
+Version **1.3.3** (2026-12-27, `jump3` remplacé par « Wouah, trop hot ! »). Version précédente : 1.3.2 (2026-12-27, voix de Camille Essai 1 « Camille Jeune QC », naturelle, sans pitch-shift ; mix de voix plus doux). Version précédente : 1.3.1 (2026-12-27, voix de Camille Candidate B : +3,5 demi-tons, rubberband). Version précédente : 1.3.0 (2026-12-27, voix de Camille : 12 répliques ElevenLabs, correctif Camille bloquée). Version précédente : 1.2.2 (2026-12-10, correctifs du test QA de la v1.2.1 : tremplin, qualité auto, panneaux courts, troncs, cadrage). Moteur : Phaser 3.90.0 (Arcade Physics), sans build.
 
 ## Concept
 
@@ -67,7 +67,7 @@ La v1.1 (2 chemins, bouton Allée) est retirée : le jeu revient au gameplay de 
 |---|---|---|---|---|---|
 | `title_parc` | Camille au parc ! C'est parti ! | premier départ de niveau (Jouer, liste des niveaux, Rejouer, Suivant…), une seule fois par chargement de page, après le premier geste | — | 100 % | 3 |
 | `jump1`, `jump2` | Hop ! / Youhou ! | saut normal (sans répéter la même deux fois de suite) | 2,5 s (commun avec jump3) | 40 % | 1 |
-| `jump3` | Wouah, trop haut ! | double saut (plume), tremplin, bascule | 2,5 s (commun avec jump) | 75 % | 1 |
+| `jump3` | Wouah, trop hot ! | double saut (plume), tremplin, bascule | 2,5 s (commun avec jump) | 75 % | 1 |
 | `collect1`, `collect2` | Miam ! / Super ! | melon ramassé | 3,0 s | 50 % | 1 |
 | `pet` | Coucou ! Trop mignon ! | Camille caresse un chat ou un chien du parc (événement « pet » existant) | 4,0 s | 100 % | 2 |
 | `powerup` | On y va ! | planche à roulettes, gland, trèfle ou plume ramassé | 2,0 s | 100 % | 3 |
@@ -79,7 +79,7 @@ La v1.1 (2 chemins, bouton Allée) est retirée : le jeu revient au gameplay de 
 - Son coupé (bouton Son ou Réglages) : aucune voix ne part, et la réplique en cours s'arrête tout de suite. Onglet caché : la voix s'arrête.
 - Volume de la voix 0,9 ; la musique baisse à 0,16 pendant une réplique puis revient à 0,4.
 - Les répliques sont en français, même si le jeu est en anglais.
-- Service worker `cap-1.3.2` (v1.3.1 : `cap-1.3.1`)  : les 12 MP3 (~210 Ko) sont mis en cache à l'installation et servis depuis le cache (la musique reste hors cache).
+- Service worker `cap-1.3.3` (v1.3.2 : `cap-1.3.2`)  : les 12 MP3 (~210 Ko) sont mis en cache à l'installation et servis depuis le cache (la musique reste hors cache).
 - Preuve : `tests/proof-voices.cjs <url>`.
 
 ## Contrôles
@@ -121,6 +121,10 @@ Un pouvoir ramassé réapparaît après 12 s.
 5. Le pique-nique — coucher de soleil, tout réuni (18)
 
 Finir un niveau ouvre le suivant. Étoiles selon le temps.
+
+## État (v1.3.3)
+
+v1.3.3 : `jump3.mp3` est remplacé par `/workspace/voix/super-camille/jump3_trop_hot.mp3` (« Wouah, trop hot ! », 2,22 s, 27002 octets). Le manifeste est mis à jour. Les 11 autres répliques ne changent pas.
 
 ## État (v1.3.2)
 

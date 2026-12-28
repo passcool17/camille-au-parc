@@ -1,8 +1,8 @@
 // Versioned service worker. Network first (a new deploy always wins), cache as offline fallback.
 // Only deletes its OWN old caches (cap-*), never another game's on the same github.io origin.
 // The music streams with Range requests: it is not precached (offline = no music).
-// Camille's voice clips (v1.3.0, ~200 KB; v1.3.2 Essai 1 Camille Jeune QC) are precached and served from the cache when offline.
-const VERSION = 'cap-1.3.2';
+// Camille's voice clips (v1.3.0, ~200 KB; v1.3.3 jump3 trop hot) are precached and served from the cache when offline.
+const VERSION = 'cap-1.3.3';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'src/app.css', 'src/main.js', 'src/config.js', 'src/i18n.js', 'src/strings/en.js', 'src/strings/fr.js',
   'src/save.js', 'src/ghost.js', 'src/levels.js', 'src/view.js', 'src/fx.js', 'src/background.js', 'src/chunks.js', 'src/zoom.js', 'src/quality.js', 'src/textures.js', 'src/input.js', 'src/audio.js', 'src/ui.js', 'src/game.js',
   'src/world/player.js', 'src/world/enemies.js', 'src/world/props.js', 'src/world/sweep.js',
